@@ -1,0 +1,47 @@
+:root { color-scheme: dark; --bg: #121417; --vlak: #1e2228; --rand: #313741; --tekst: #f2f4f7; --zacht: #9aa4b2; --accent: #4cc38a; --gevaar: #ff7a7a; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+body { font-family: system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--tekst); padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+header, main, #toevoegen { max-width: 900px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 14px 8px; }
+h1 { font-size: 24px; }
+h2 { font-size: 20px; }
+main { padding: 0 12px; }
+button, .knop, input { font: inherit; color: inherit; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); }
+button, .knop { min-height: 52px; padding: 10px 16px; cursor: pointer; font-weight: 600; text-align: center; }
+input { min-height: 52px; padding: 10px 14px; width: 100%; font-size: 18px; }
+.stil { background: transparent; }
+.gevaar { color: var(--gevaar); }
+#status { min-height: 0; border: 0; background: none; padding: 2px 0; color: var(--zacht); font-weight: 400; font-size: 14px; text-align: left; }
+#status.fout { color: var(--gevaar); }
+#instellingen-knop { width: 52px; padding: 0; font-size: 22px; }
+
+.tegels { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tegel { position: relative; background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column; }
+.tegel .vink { border: 0; background: none; border-radius: 0; padding: 10px 8px 4px; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.plaatje { width: 100%; max-width: 160px; aspect-ratio: 1; border-radius: 14px; background: #2a3038; display: flex; align-items: center; justify-content: center; font-size: 72px; line-height: 1; object-fit: cover; }
+.plaatje.letter { color: var(--accent); font-weight: 700; text-transform: uppercase; }
+.naam { font-size: 18px; overflow-wrap: anywhere; }
+.aantal { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 8px; }
+.aantal button { width: 48px; min-height: 48px; padding: 0; font-size: 26px; }
+.aantal output { font-size: 20px; font-weight: 700; }
+.meer { position: absolute; top: 6px; right: 6px; width: 44px; min-height: 44px; padding: 0; font-size: 22px; background: rgba(18, 20, 23, .75); }
+#klaar-vak { margin-top: 24px; }
+#klaar-vak h2 { color: var(--zacht); margin-bottom: 8px; }
+#klaar .tegel { opacity: .5; }
+#klaar .naam { text-decoration: line-through; }
+#opruimen { width: 100%; margin-top: 12px; }
+#leeg { text-align: center; color: var(--zacht); padding: 48px 8px; line-height: 1.7; }
+#voet { text-align: center; color: var(--zacht); font-size: 12px; padding: 24px 0 8px; }
+#nieuwe-versie { display: block; margin: 0 auto; }
+
+#toevoegen { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--rand); }
+#toevoegen button { width: 64px; flex: none; font-size: 30px; background: var(--accent); border-color: var(--accent); color: #08150f; }
+
+dialog { margin: auto; width: min(360px, calc(100% - 24px)); padding: 20px; border-radius: 20px; border: 1px solid var(--rand); background: var(--vlak); color: var(--tekst); }
+dialog::backdrop { background: rgba(0, 0, 0, .7); }
+dialog[open], dialog[open] form { display: flex; flex-direction: column; gap: 12px; }
+dialog button, dialog .knop { display: block; width: 100%; }
+dialog input { background: var(--bg); margin-top: 4px; }
+.klein { font-size: 13px; color: var(--zacht); }
+#update-nu, #instellingen-form button[type=submit], #bijgewerkt-ok { background: var(--accent); border-color: var(--accent); color: #08150f; }

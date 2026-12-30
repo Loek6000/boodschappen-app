@@ -1,0 +1,244 @@
+"""Test het samenvoegen en de synchronisatie met twee apparaten tegen een nagebootste GitHub.
+
+Gebruik: python tests/proef.py (vraagt Playwright en Edge). Er gaat niets naar het echte GitHub."""
+import base64
+import hashlib
+import json
+import struct
+import sys
+import threading
+import zlib
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.stdout.reconfigure(encoding="utf-8")
+
+
+class Stil(SimpleHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+
+class NepGitHub:
+    def __init__(self):
+        self.bestanden = {}
+        self.vooraf = None      # wordt een keer uitgevoerd vlak voor een schrijfactie
+        self.conflicten = 0
+        self.schrijfacties = 0
+
+    def sha(self, inhoud):
+        return hashlib.sha1(inhoud).hexdigest()
+
+    def lijst(self):
+        return json.loads(self.bestanden["items.json"])
+
+    def verwerk(self, route):
+        verzoek = route.request
+        cors = {"Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*",
+                "Access-Control-Allow-Methods": "GET,PUT"}
+
+        def antwoord(status, data):
+            route.fulfill(status=status, headers=cors, content_type="application/json", body=json.dumps(data))
+
+        if verzoek.method == "OPTIONS":
+            return route.fulfill(status=204, headers=cors)
+        if verzoek.headers.get("authorization") != "Bearer proef":
+            return antwoord(401, {})
+        pad = verzoek.url.split("/contents/")[1].split("?")[0]
+        if verzoek.method == "PUT":
+            if self.vooraf and pad == "items.json":
+                actie, self.vooraf = self.vooraf, None
+                actie()
+            data = json.loads(verzoek.post_data)
+            huidig = self.bestanden.get(pad)
+            if (huidig is None) != ("sha" not in data) or (huidig is not None and data["sha"] != self.sha(huidig)):
+                self.conflicten += 1
+                return antwoord(409, {})
+            self.bestanden[pad] = base64.b64decode(data["content"])
+            self.schrijfacties += 1
+            return antwoord(200, {})
+        if pad not in self.bestanden:
+            return antwoord(404, {})
+        inhoud = self.bestanden[pad]
+        if "raw" in verzoek.headers.get("accept", ""):
+            return route.fulfill(status=200, headers=cors, content_type="application/octet-stream", body=inhoud)
+        antwoord(200, {"sha": self.sha(inhoud), "content": base64.encodebytes(inhoud).decode()})
+
+
+def png(breed, hoog):
+    def blok(soort, data):
+        return struct.pack(">I", len(data)) + soort + data + struct.pack(">I", zlib.crc32(soort + data))
+    rij = b"\x00" + b"\xc8\x32\x32" * breed
+    return (b"\x89PNG\r\n\x1a\n" + blok(b"IHDR", struct.pack(">IIBBBBB", breed, hoog, 8, 2, 0, 0, 0))
+            + blok(b"IDAT", zlib.compress(rij * hoog)) + blok(b"IEND", b""))
+
+
+fouten = []
+
+
+def klopt(naam, waar):
+    print(("  goed   " if waar else "  FOUT   ") + naam)
+    if not waar:
+        fouten.append(naam)
+
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Stil, directory=str(ROOT)))
+threading.Thread(target=server.serve_forever, daemon=True).start()
+ADRES = f"http://127.0.0.1:{server.server_port}/"
+
+with sync_playwright() as p:
+    browser = p.chromium.launch(channel="msedge")
+    github = NepGitHub()
+    meldingen = []
+
+    def apparaat(sw="block"):
+        context = browser.new_context(service_workers=sw, viewport={"width": 390, "height": 800})
+        context.route("https://api.github.com/**", github.verwerk)
+        context.add_init_script("if (!localStorage.getItem('boodschappen.inlog')) localStorage.setItem("
+                                "'boodschappen.inlog', JSON.stringify({gebruiker:'proef', token:'proef'}))")
+        pagina = context.new_page()
+        pagina.on("pageerror", lambda e: meldingen.append(str(e)))
+        pagina.goto(ADRES)
+        expect(pagina.locator("#status")).to_contain_text("Gesynchroniseerd")
+        return context, pagina
+
+    def sync(pagina):
+        pagina.evaluate("async () => { clearTimeout(bewaar.klok); if (bezig) await bezig; await sync(); }")
+
+    def voeg(pagina, naam):
+        pagina.fill("#naam", naam)
+        pagina.press("#naam", "Enter")
+
+    def namen(pagina, vak="te-kopen"):
+        return sorted(pagina.locator(f"#{vak} .naam").all_inner_texts())
+
+    print("Samenvoegen")
+    _, a = apparaat()
+    r = a.evaluate("""() => {
+      const i = (id, updatedAt, meer = {}) => ({ id, naam: id, aantal: 1, klaar: false, verwijderd: false, toegevoegd: 1, updatedAt, ...meer });
+      const s = Samenvoegen.voegSamen, nu = 1000;
+      const een = { items: [i('melk', 10, { aantal: 3 }), i('brood', 5)], fotos: { melk: { updatedAt: 1, weg: false } } };
+      const twee = { items: [i('melk', 8, { aantal: 9 }), i('brood', 7, { verwijderd: true }), i('kaas', 2)], fotos: { melk: { updatedAt: 2, weg: true } } };
+      const uit = s(een, twee, nu), om = s(twee, een, nu);
+      return {
+        nieuwste: uit.items.find(x => x.id === 'melk').aantal === 3,
+        verwijderd: uit.items.find(x => x.id === 'brood').verwijderd,
+        alles: uit.items.length === 3,
+        volgorde: JSON.stringify(uit) === JSON.stringify(om),
+        foto: uit.fotos.melk.weg === true,
+        gelijk: JSON.stringify(s({ items: [i('a', 1, { aantal: 2 })] }, { items: [i('a', 1, { aantal: 4 })] }, nu))
+             === JSON.stringify(s({ items: [i('a', 1, { aantal: 4 })] }, { items: [i('a', 1, { aantal: 2 })] }, nu)),
+        opgeruimd: s({ items: [i('oud', 1, { verwijderd: true })] }, {}, 91 * 24 * 3600 * 1000).items.length === 0,
+      };
+    }""")
+    klopt("de nieuwste wijziging wint", r["nieuwste"])
+    klopt("verwijderd blijft verwijderd", r["verwijderd"])
+    klopt("niets gaat verloren", r["alles"])
+    klopt("de volgorde van samenvoegen maakt niet uit", r["volgorde"] and r["gelijk"])
+    klopt("ook bij foto's wint de nieuwste", r["foto"])
+    klopt("oude verwijderingen worden opgeruimd", r["opgeruimd"])
+
+    print("Twee apparaten")
+    _, b = apparaat()
+    voeg(a, "Melk")
+    sync(a)
+    voeg(b, "Brood")
+    sync(b)
+    sync(a)
+    klopt("beide zien beide producten", namen(a) == namen(b) == ["Brood", "Melk"])
+
+    voeg(a, "melk")
+    klopt("nog eens toevoegen telt op", a.locator(".tegel", has_text="Melk").locator("output").inner_text() == "2×")
+    sync(a)
+    sync(b)
+
+    def ander_apparaat():
+        data = github.lijst()
+        data["items"].append({"id": "x1", "naam": "Kaas", "aantal": 1, "klaar": False, "verwijderd": False,
+                              "toegevoegd": 2 ** 50, "updatedAt": 2 ** 50})
+        github.bestanden["items.json"] = json.dumps(data).encode()
+
+    github.vooraf = ander_apparaat
+    voor = github.conflicten
+    voeg(a, "Appels")
+    sync(a)
+    klopt("conflict (verouderde sha) is opgetreden", github.conflicten == voor + 1)
+    klopt("na het conflict staat alles erin",
+          {i["naam"] for i in github.lijst()["items"]} == {"Melk", "Brood", "Kaas", "Appels"})
+
+    sync(b)
+    b.get_by_role("button", name="Brood afvinken").click()
+    sync(b)
+    a.locator(".tegel", has_text="Melk").get_by_role("button", name="Meer").click()
+    sync(a)
+    sync(b)
+    klopt("afvinken en aantal komen samen", namen(a, "klaar") == namen(b, "klaar") == ["Brood"]
+          and b.locator(".tegel", has_text="Melk").locator("output").inner_text() == "3×")
+
+    a.get_by_role("button", name="Foto of verwijderen: Kaas").click()
+    a.click("#verwijder")
+    sync(a)
+    b.locator(".tegel", has_text="Kaas").get_by_role("button", name="Meer").click()   # nog de oude lijst
+    github_kaas = [i for i in github.lijst()["items"] if i["naam"] == "Kaas"][0]
+    klopt("verwijderen is gemarkeerd", github_kaas["verwijderd"])
+
+    stil = github.schrijfacties
+    sync(a)
+    sync(a)
+    klopt("zonder wijziging wordt er niets geschreven", github.schrijfacties == stil)
+
+    print("Offline")
+    a.context.set_offline(True)
+    a.context.unroute("https://api.github.com/**")
+    a.context.route("https://api.github.com/**", lambda route: route.abort())
+    voeg(a, "Eieren")
+    sync(a)
+    klopt("offline gemeld", "Offline" in a.inner_text("#status"))
+    a.context.set_offline(False)
+    a.context.unroute("https://api.github.com/**")
+    a.context.route("https://api.github.com/**", github.verwerk)
+    sync(a)
+    klopt("later alsnog verstuurd", "Eieren" in {i["naam"] for i in github.lijst()["items"]})
+
+    print("Foto")
+    a.get_by_role("button", name="Foto of verwijderen: Melk").click()
+    a.set_input_files("#foto-kies", files=[{"name": "melk.png", "mimeType": "image/png", "buffer": png(600, 400)}])
+    a.wait_for_selector("img.plaatje")
+    sync(a)
+    klopt("foto staat in images/", github.bestanden.get("images/melk.webp", b"")[8:12] == b"WEBP")
+    sync(b)
+    maat = b.locator(".tegel", has_text="Melk").locator("img").evaluate("i => [i.naturalWidth, i.naturalHeight]")
+    klopt("het andere apparaat ziet de foto, 256x256", maat == [256, 256])
+
+    print("Token en update")
+    b.click("#instellingen-knop")
+    b.fill("#token", "verkeerd")
+    b.click("#instellingen-form button[type=submit]")
+    expect(b.locator("#instel-melding")).to_contain_text("Token werkt niet")
+    klopt("verkeerd token wordt gemeld", True)
+    context, c = apparaat()
+    context.route("**/versie.json*", lambda route: route.fulfill(body='{"versie":"9.9"}', content_type="application/json"))
+    c.evaluate("zoekUpdate()")
+    c.wait_for_selector("#update-melding[open]")
+    c.click("#update-later")
+    klopt("melding van nieuwe versie, met knop na Later", c.locator("#nieuwe-versie").is_visible())
+
+    context, d = apparaat(sw="allow")
+    d.evaluate("navigator.serviceWorker.ready")
+    context.set_offline(True)
+    d.reload()
+    klopt("de app opent zonder internet", d.locator("h1").inner_text() == "Boodschappen")
+
+    klopt("geen fouten in de pagina", not meldingen)
+    for m in meldingen:
+        print(m)
+    a.screenshot(path=ROOT / "werk" / "telefoon.png")
+    browser.close()
+
+server.shutdown()
+print("\nAlles goed." if not fouten else f"\n{len(fouten)} fout(en).")
+sys.exit(bool(fouten))
