@@ -65,11 +65,17 @@ function voegToe(naam) {
   if (!naam) return;
   const slug = Samenvoegen.slug(naam);
   const al = lijst.items.find(i => !i.verwijderd && Samenvoegen.slug(i.naam) === slug);
-  if (al) return wijzig(al.id, { aantal: al.klaar ? 1 : al.aantal + 1, klaar: false });
+  if (al) { wijzig(al.id, { aantal: al.klaar ? 1 : al.aantal + 1, klaar: false }); return al; }
   const nu = Date.now();
   const id = nu.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
-  lijst.items.push({ id, naam, aantal: 1, klaar: false, verwijderd: false, toegevoegd: nu, updatedAt: nu });
+  // Stond dit product er al eens op, dan komen prijs, winkel en plaatje mee.
+  const eerder = lijst.items.filter(i => Samenvoegen.slug(i.naam) === slug).sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const { winkel = '', emoji = '' } = eerder || {};
+  const prijs = eerder ? Winkels.prijs(eerder) : null;
+  const item = { id, naam, aantal: 1, klaar: false, verwijderd: false, toegevoegd: nu, updatedAt: nu, prijs, winkel, emoji };
+  lijst.items.push(item);
   bewaar();
+  return item;
 }
 
 /* ---------- scherm ---------- */
@@ -86,16 +92,16 @@ function knop(klasse, tekst, label, doen) {
   k.onclick = doen;
   return k;
 }
-function plaatje(naam) {
+function plaatje(naam, eigen) {
   const slug = Samenvoegen.slug(naam);
   const foto = lijst.fotos[slug];
-  if (foto && !foto.weg && urls.has(slug)) {
+  if (!eigen && foto && !foto.weg && urls.has(slug)) {
     const img = maak('img', 'plaatje');
     img.src = urls.get(slug);
     img.alt = '';
     return img;
   }
-  const emoji = Emoji.zoek(naam);
+  const emoji = eigen || Emoji.zoek(naam);
   const vak = maak('span', emoji ? 'plaatje' : 'plaatje letter', emoji || [...naam][0]);
   vak.setAttribute('aria-hidden', 'true');
   return vak;
@@ -103,32 +109,156 @@ function plaatje(naam) {
 function tegel(item) {
   const li = maak('li', 'tegel');
   const vink = knop('vink', undefined, item.naam + (item.klaar ? ' terugzetten' : ' afvinken'), () => wijzig(item.id, { klaar: !item.klaar }));
-  vink.append(plaatje(item.naam), maak('span', 'naam', item.naam));
+  vink.append(plaatje(item.naam, item.emoji), maak('span', 'naam', item.naam));
+  const bedrag = Winkels.prijs(item);
+  const prijs = knop('prijs', bedrag == null ? '+ prijs' : Winkels.euro(bedrag), 'Prijs van ' + item.naam, () => openProduct(item, 'product-prijs'));
+  prijs.classList.toggle('onbekend', bedrag == null);
   const aantal = maak('div', 'aantal');
   aantal.append(
     knop('min', '−', 'Minder', () => item.aantal > 1 && wijzig(item.id, { aantal: item.aantal - 1 })),
     maak('output', '', item.aantal + '×'),
     knop('plus', '+', 'Meer', () => wijzig(item.id, { aantal: item.aantal + 1 })));
-  li.append(vink, aantal, knop('meer', '⋯', 'Foto of verwijderen: ' + item.naam, () => openProduct(item)));
+  li.append(vink, prijs);
+  if (!item.klaar && Aanbiedingen.bijProduct(item)) {
+    li.append(knop('actie-knop', '🏷️ Aanbieding', 'Aanbiedingen voor ' + item.naam, () => Aanbiedingen.open(item.naam, item.winkel)));
+  }
+  li.append(aantal, knop('meer', '✏️', 'Aanpassen: ' + item.naam, () => openProduct(item)));
+  if (item.winkel) li.append(Winkels.embleem(item.winkel));
   return li;
+}
+function tekenTotaal(open, klaar) {
+  const alles = [...open, ...klaar];
+  $('totaal').hidden = !alles.length;
+  const nog = Winkels.totaal(open);
+  $('totaal-bedrag').textContent = Winkels.euro(nog.centen);
+  const regels = [];
+  const winkels = [...new Set(open.map(i => i.winkel || ''))];
+  if (winkels.some(w => w)) {
+    for (const w of winkels) {
+      const regel = maak('li');
+      regel.append(w ? Winkels.embleem(w) : maak('span', '', 'Geen winkel'),
+        maak('span', 'bedrag', Winkels.euro(Winkels.totaal(open.filter(i => (i.winkel || '') === w)).centen)));
+      regels.push(regel);
+    }
+  }
+  $('per-winkel').replaceChildren(...regels);
+  const bij = [];
+  if (klaar.length) bij.push('In de kar: ' + Winkels.euro(Winkels.totaal(klaar).centen));
+  if (nog.zonder) bij.push(nog.zonder + (nog.zonder === 1 ? ' product' : ' producten') + ' nog zonder prijs');
+  $('totaal-bij').textContent = bij.join(' · ');
 }
 function teken() {
   const items = lijst.items.filter(i => !i.verwijderd);
   const open = items.filter(i => !i.klaar);
   const klaar = items.filter(i => i.klaar);
-  $('te-kopen').replaceChildren(...open.map(tegel));
-  $('klaar').replaceChildren(...klaar.map(tegel));
-  $('klaar-vak').hidden = !klaar.length;
+  // Filter op winkel: alleen te zien als er iets te kiezen valt.
+  const winkels = [...new Set(items.map(i => i.winkel).filter(Boolean))];
+  if (filter && !winkels.includes(filter)) filter = '';
+  const keuzes = winkels.length ? ['', ...winkels] : [];
+  $('filter').replaceChildren(...keuzes.map(w => {
+    const k = knop('keuze', w ? undefined : 'Alles', w ? Winkels.naam(w) : 'Alles', () => { filter = w; teken(); });
+    if (w) k.append(Winkels.embleem(w));
+    k.setAttribute('aria-pressed', String(w === filter));
+    return k;
+  }));
+  const zichtbaar = i => !filter || i.winkel === filter;
+  $('te-kopen').replaceChildren(...open.filter(zichtbaar).map(tegel));
+  $('klaar').replaceChildren(...klaar.filter(zichtbaar).map(tegel));
+  $('klaar-vak').hidden = !klaar.filter(zichtbaar).length;
+  // Wat al eens op de lijst stond, komt als suggestie bij het typen.
+  const op = new Set(open.map(i => Samenvoegen.slug(i.naam)));
+  const eerder = new Map(lijst.items.filter(i => !op.has(Samenvoegen.slug(i.naam))).map(i => [Samenvoegen.slug(i.naam), i.naam]));
+  $('eerder').replaceChildren(...[...eerder.values()].map(n => new Option(n)));
   $('leeg').hidden = !!items.length;
+  tekenTotaal(open.filter(zichtbaar), klaar.filter(zichtbaar));
+}
+let filter = '';
+
+/* ---------- tabbladen en tegelgrootte ---------- */
+function toonTab(naam) {
+  const aanbod = naam === 'aanbiedingen';
+  $('lijst-blad').hidden = aanbod;
+  $('toevoegen').hidden = aanbod;
+  $('aanbod-blad').hidden = !aanbod;
+  $('tab-lijst').setAttribute('aria-selected', String(!aanbod));
+  $('tab-aanbiedingen').setAttribute('aria-selected', String(aanbod));
+  scrollTo(0, 0);
+}
+function zetTegels(maat) {
+  zet('tegels', maat);
+  document.body.classList.toggle('klein-tegels', maat === 'klein');
+  $('tegelmaat').value = maat;
 }
 
-let gekozen = null;
-function openProduct(item) {
-  gekozen = item;
-  const foto = lijst.fotos[Samenvoegen.slug(item.naam)];
-  $('product-naam').textContent = item.naam;
-  $('foto-weg').hidden = !foto || foto.weg;
+/* ---------- product aanpassen ---------- */
+let gekozen = null;                             // het product zoals het was bij het openen
+let gekozenEmoji = '';
+function toonPlaatje() {
+  const naam = $('product-naam').value.trim() || gekozen.naam;
+  $('product-plaatje').replaceChildren(plaatje(naam, gekozenEmoji));
+  const foto = lijst.fotos[Samenvoegen.slug(gekozen.naam)];
+  $('foto-weg').hidden = !gekozenEmoji && (!foto || foto.weg);
+}
+function toonAndereWinkel() {
+  $('andere-vak').hidden = $('product-winkel').value !== 'anders';
+}
+function openProduct(item, veld) {
+  gekozen = { ...item };
+  gekozenEmoji = item.emoji || '';
+  const winkel = item.winkel || '';
+  const anders = winkel && !Winkels.bekend(winkel);
+  $('product-naam').value = item.naam;
+  gekozen.prijs = Winkels.prijs(item);
+  $('product-prijs').value = gekozen.prijs == null ? '' : Winkels.getal(gekozen.prijs);
+  $('product-winkel').value = anders ? 'anders' : winkel;
+  $('andere-winkel').value = anders ? winkel : '';
+  $('product-melding').textContent = '';
+  $('emoji-vak').hidden = true;
+  toonAndereWinkel();
+  toonPlaatje();
   $('product').showModal();
+  if (veld) $(veld).select();
+}
+
+async function zetFoto(slug, blob) {
+  await bewaarFoto(slug, blob);
+  const updatedAt = later(lijst.fotos[slug]?.updatedAt);
+  lijst.fotos[slug] = { updatedAt, weg: false };
+  gehaald[slug] = updatedAt;
+  wachtend.add(slug);
+  zet('gehaald', gehaald);
+  zet('wachtend', [...wachtend]);
+}
+function wisFoto(slug) {
+  if (!lijst.fotos[slug] || lijst.fotos[slug].weg) return;
+  lijst.fotos[slug] = { updatedAt: later(lijst.fotos[slug].updatedAt), weg: true };
+  wachtend.delete(slug);
+  zet('wachtend', [...wachtend]);
+}
+
+// Schrijft alleen wat hier veranderd is, zodat een wijziging van het andere apparaat blijft staan.
+async function bewaarProduct() {
+  const naam = $('product-naam').value.trim().replace(/\s+/g, ' ');
+  const prijs = Winkels.leesPrijs($('product-prijs').value);
+  if (!naam) { $('product-melding').textContent = 'Vul een naam in.'; return false; }
+  if (Number.isNaN(prijs)) { $('product-melding').textContent = 'Vul de prijs in als 1,29.'; return false; }
+  const keuze = $('product-winkel').value;
+  const winkel = keuze === 'anders' ? $('andere-winkel').value.trim() : keuze;
+  const nieuw = { naam, prijs, winkel, emoji: gekozenEmoji };
+  const veranderd = Object.fromEntries(Object.entries(nieuw).filter(([k, v]) => v !== (gekozen[k] ?? (k === 'prijs' ? null : ''))));
+
+  // Een eigen foto hoort bij de naam en verhuist dus mee.
+  const oud = Samenvoegen.slug(gekozen.naam);
+  const slug = Samenvoegen.slug(naam);
+  if (slug !== oud && lijst.fotos[oud] && !lijst.fotos[oud].weg && (!lijst.fotos[slug] || lijst.fotos[slug].weg)) {
+    const blob = await fotoBlob(oud);
+    if (blob) await zetFoto(slug, blob);
+  }
+  if ('prijs' in veranderd) veranderd.actieTot = '';   // zelf ingevuld: geen actieprijs meer
+  Object.assign(gekozen, veranderd);
+  if (Object.keys(veranderd).length) wijzig(gekozen.id, veranderd);
+  else bewaar();
+  return true;
 }
 
 /* ---------- synchroniseren ---------- */
@@ -219,6 +349,7 @@ function meldBijgewerkt() {
   zet('versie', CONFIG.versie);
   if (!vorige || vorige === CONFIG.versie) return;
   $('bijgewerkt-versie').textContent = `Nu versie ${CONFIG.versie}, ${CONFIG.bijgewerkt}. Loek K.`;
+  $('bijgewerkt-nieuw').replaceChildren(...(CONFIG.nieuw || []).map(t => maak('li', '', t)));
   $('bijgewerkt-melding').showModal();
 }
 
@@ -233,33 +364,39 @@ $('opruimen').onclick = () => {
   for (const i of lijst.items) if (i.klaar && !i.verwijderd) Object.assign(i, { verwijderd: true, updatedAt: later(i.updatedAt) });
   bewaar();
 };
+$('product-form').onsubmit = async e => {
+  e.preventDefault();
+  if (await bewaarProduct()) $('product').close();
+};
 $('verwijder').onclick = () => { wijzig(gekozen.id, { verwijderd: true }); $('product').close(); };
 $('product-dicht').onclick = () => $('product').close();
+$('product-winkel').onchange = toonAndereWinkel;
 $('foto-kies').onchange = async () => {
   const bestand = $('foto-kies').files[0];
   $('foto-kies').value = '';
   if (!bestand) return;
-  const slug = Samenvoegen.slug(gekozen.naam);
-  $('product').close();
   let blob;
   try { blob = await verklein(bestand); }
-  catch { return toonStatus('Dit plaatje kan ik niet lezen', true); }
-  await bewaarFoto(slug, blob);
-  const updatedAt = later(lijst.fotos[slug]?.updatedAt);
-  lijst.fotos[slug] = { updatedAt, weg: false };
-  gehaald[slug] = updatedAt;
-  wachtend.add(slug);
-  zet('gehaald', gehaald);
-  zet('wachtend', [...wachtend]);
+  catch { $('product-melding').textContent = 'Dit plaatje kan ik niet lezen.'; return; }
+  gekozenEmoji = '';
+  if (!await bewaarProduct()) return;
+  await zetFoto(Samenvoegen.slug(gekozen.naam), blob);
   bewaar();
+  toonPlaatje();
 };
-$('foto-weg').onclick = () => {
-  const slug = Samenvoegen.slug(gekozen.naam);
-  lijst.fotos[slug] = { updatedAt: later(lijst.fotos[slug]?.updatedAt), weg: true };
-  wachtend.delete(slug);
-  zet('wachtend', [...wachtend]);
-  $('product').close();
+$('emoji-knop').onclick = () => { $('emoji-vak').hidden = !$('emoji-vak').hidden; };
+$('emoji-vak').replaceChildren(...Emoji.alle.map(teken => knop('', teken, 'Plaatje ' + teken, () => {
+  gekozenEmoji = teken;
+  $('emoji-vak').hidden = true;
+  toonPlaatje();
+})));
+// Haalt het gekozen plaatje weg: daarna staat het vaste plaatje van de naam er weer.
+$('foto-weg').onclick = async () => {
+  gekozenEmoji = '';
+  if (!await bewaarProduct()) return;
+  wisFoto(Samenvoegen.slug(gekozen.naam));
   bewaar();
+  toonPlaatje();
 };
 
 function openInstellingen() {
@@ -270,6 +407,9 @@ function openInstellingen() {
   $('instellingen').showModal();
 }
 $('instellingen-knop').onclick = openInstellingen;
+$('tab-lijst').onclick = () => toonTab('lijst');
+$('tab-aanbiedingen').onclick = () => Aanbiedingen.open();
+$('tegelmaat').onchange = () => zetTegels($('tegelmaat').value);
 $('status').onclick = () => (inlog.token ? sync() : openInstellingen());
 $('instellingen-dicht').onclick = () => $('instellingen').close();
 $('instellingen-form').onsubmit = async e => {
@@ -299,7 +439,7 @@ $('bijgewerkt-ok').onclick = () => $('bijgewerkt-melding').close();
 
 /* ---------- start ---------- */
 // Bij openen, bij terugkeren en elke 30 seconden.
-const ververs = () => { if (!document.hidden) { sync(); zoekUpdate(); } };
+const ververs = () => { if (!document.hidden) { sync(); zoekUpdate(); Aanbiedingen.haal(); } };
 document.addEventListener('visibilitychange', ververs);
 addEventListener('online', ververs);
 setInterval(ververs, 30000);
@@ -311,7 +451,11 @@ addEventListener('storage', e => {
 });
 
 $('voet').textContent = `versie ${CONFIG.versie} · ${CONFIG.bijgewerkt} · Loek K.`;
+zetTegels(lees('tegels', 'groot'));
+// aanbiedingen.js komt na dit bestand: pas tekenen als alles geladen is.
+addEventListener('DOMContentLoaded', () => {
 teken();
 meldBijgewerkt();
 laadFotos().then(() => { teken(); ververs(); });
+});
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

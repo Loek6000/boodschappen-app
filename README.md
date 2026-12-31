@@ -36,10 +36,20 @@ Open het adres in Chrome, tik op **⋮ → Toevoegen aan startscherm → Install
 - Typ onderaan wat je nodig hebt en tik op **+**.
 - Tik op een plaatje om het af te vinken. Tik nog eens om het terug te zetten.
 - **−** en **+** veranderen het aantal.
-- **⋯** op een product: eigen foto maken of kiezen, foto weghalen, of het product van de lijst halen.
+- **✏️** op een product: naam, prijs, winkel en plaatje aanpassen (eigen foto of een vast plaatje).
   Een foto hoort bij de productnaam, dus de volgende keer staat hij er meteen.
+- Bovenaan staat het totaal, per winkel. Met de winkelknoppen toon je alleen die winkel.
+- Bij ⚙️ kies je grote of kleine tegels.
 - Bekende producten krijgen vanzelf een plaatje. De rest toont de eerste letter.
 - Zonder internet werkt alles door; het wordt later verstuurd.
+
+## Aanbiedingen
+Het tabblad **🏷️ Aanbiedingen** toont Albert Heijn, Jumbo, Lidl, Dirk en Aldi. Van Vomar en Plus is er
+alleen een knop naar de folder. Met **+** zet je een aanbieding op de lijst.
+
+GitHub haalt ze twee keer per dag op: kopieer `gereedschap/aanbiedingen.yml` in `boodschappen-data` naar
+`.github/workflows/aanbiedingen.yml`. Met de hand verversen: tabblad **Actions → Aanbiedingen → Run workflow**.
+Het is geen officiële koppeling; verandert een winkel zijn site, dan kan die winkel uitvallen.
 
 ## Updates
 Staat er een nieuwe versie online, dan komt er een melding met **Nu vernieuwen**.

@@ -7,9 +7,9 @@ header { display: flex; justify-content: space-between; align-items: center; pad
 h1 { font-size: 24px; }
 h2 { font-size: 20px; }
 main { padding: 0 12px; }
-button, .knop, input { font: inherit; color: inherit; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); }
+button, .knop, input, select { font: inherit; color: inherit; border-radius: 14px; border: 1px solid var(--rand); background: var(--vlak); }
 button, .knop { min-height: 52px; padding: 10px 16px; cursor: pointer; font-weight: 600; text-align: center; }
-input { min-height: 52px; padding: 10px 14px; width: 100%; font-size: 18px; }
+input, select { min-height: 52px; padding: 10px 14px; width: 100%; font-size: 18px; }
 .stil { background: transparent; }
 .gevaar { color: var(--gevaar); }
 #status { min-height: 0; border: 0; background: none; padding: 2px 0; color: var(--zacht); font-weight: 400; font-size: 14px; text-align: left; }
@@ -42,6 +42,62 @@ dialog { margin: auto; width: min(360px, calc(100% - 24px)); padding: 20px; bord
 dialog::backdrop { background: rgba(0, 0, 0, .7); }
 dialog[open], dialog[open] form { display: flex; flex-direction: column; gap: 12px; }
 dialog button, dialog .knop { display: block; width: 100%; }
-dialog input { background: var(--bg); margin-top: 4px; }
+dialog input, dialog select { background: var(--bg); margin-top: 4px; }
 .klein { font-size: 13px; color: var(--zacht); }
-#update-nu, #instellingen-form button[type=submit], #bijgewerkt-ok { background: var(--accent); border-color: var(--accent); color: #08150f; }
+#update-nu, #instellingen-form button[type=submit], #bijgewerkt-ok, dialog .hoofd { background: var(--accent); border-color: var(--accent); color: #08150f; }
+
+.tegel .prijs { min-height: 40px; margin: 0 8px 6px; padding: 4px; font-size: 18px; background: none; }
+.tegel .prijs.onbekend { color: var(--zacht); font-weight: 400; font-size: 15px; border-style: dashed; }
+.embleem { display: inline-block; padding: 4px 8px; border-radius: 8px; font-size: 13px; font-weight: 800; line-height: 1.3; background: #56606e; color: #fff; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tegel > .embleem { position: absolute; top: 6px; left: 6px; max-width: calc(100% - 62px); box-shadow: 0 1px 4px rgba(0, 0, 0, .5); pointer-events: none; }
+.winkel-ah { background: #00ade6; }
+.winkel-lidl { background: #0050aa; color: #ffe500; }
+.winkel-jumbo { background: #fdc513; color: #111; }
+.winkel-aldi { background: #001e5e; color: #ff8a00; }
+.winkel-plus { background: #5aa51e; }
+.winkel-dirk { background: #d7141f; }
+.winkel-vomar { background: #e8590c; }
+#totaal { background: var(--vlak); border: 1px solid var(--rand); border-radius: 18px; padding: 12px 14px; margin-bottom: 10px; }
+#totaal .som { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+#totaal strong { font-size: 26px; color: var(--accent); white-space: nowrap; }
+#per-winkel { list-style: none; }
+#per-winkel li { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
+#totaal-bij:not(:empty) { margin-top: 8px; }
+dialog { max-height: calc(100dvh - 24px); overflow-y: auto; }
+dialog form > * { flex-shrink: 0; }
+#product-plaatje { display: flex; justify-content: center; }
+#product-plaatje .plaatje { width: 120px; }
+#emoji-vak { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+#emoji-vak button { padding: 0; font-size: 26px; min-height: 48px; }
+
+a.knop { display: block; text-decoration: none; color: inherit; border: 1px solid var(--rand); line-height: 30px; }
+nav { max-width: 900px; margin: 0 auto 10px; padding: 0 12px; display: flex; gap: 8px; }
+nav button { flex: 1; min-height: 46px; color: var(--zacht); }
+nav button[aria-selected=true] { color: var(--tekst); border-color: var(--accent); }
+.keuzes { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; }
+.keuzes:empty { display: none; }
+.keuze { min-height: 44px; padding: 4px 8px; flex: none; display: flex; align-items: center; }
+.keuze[aria-pressed=true] { border: 2px solid var(--accent); }
+.actie-knop { min-height: 34px; margin: 0 8px 6px; padding: 2px; font-size: 14px; color: #ffd166; border-color: #ffd166; background: none; }
+body.klein-tegels .tegels { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
+.klein-tegels .plaatje { max-width: 68px; font-size: 38px; border-radius: 10px; }
+.klein-tegels .naam { font-size: 14px; }
+.klein-tegels .tegel .vink { padding-top: 30px; gap: 4px; }
+.klein-tegels .tegel .prijs { min-height: 30px; font-size: 14px; margin: 0 4px 4px; }
+.klein-tegels .actie-knop { font-size: 11px; margin: 0 4px 4px; }
+.klein-tegels .aantal { padding: 0 4px 4px; }
+.klein-tegels .aantal button { width: 32px; min-height: 34px; font-size: 20px; }
+.klein-tegels .aantal output { font-size: 15px; }
+.klein-tegels .meer { top: 2px; right: 2px; width: 30px; min-height: 30px; font-size: 14px; }
+.klein-tegels .tegel > .embleem { top: 4px; left: 4px; font-size: 11px; padding: 2px 5px; max-width: calc(100% - 40px); }
+#aanbod-blad > * { margin-bottom: 8px; }
+#aanbod { list-style: none; }
+.aanbod { display: flex; align-items: center; gap: 10px; background: var(--vlak); border: 1px solid var(--rand); border-radius: 16px; padding: 8px; margin-bottom: 8px; }
+.aanbod img, .geen-beeld { width: 76px; height: 76px; flex: none; border-radius: 10px; background: #fff; object-fit: contain; display: flex; align-items: center; justify-content: center; font-size: 40px; }
+.geen-beeld { background: #2a3038; }
+.aanbod .tekst { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.aanbod .actie { color: #ffd166; font-weight: 700; font-size: 14px; }
+.aanbod .bedragen strong { color: var(--accent); font-size: 18px; }
+.aanbod s, .aanbod small { color: var(--zacht); font-size: 13px; }
+.erbij { width: 48px; flex: none; padding: 0; font-size: 26px; }
+#bijgewerkt-nieuw { padding-left: 20px; line-height: 1.6; }

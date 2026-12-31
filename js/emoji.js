@@ -105,5 +105,5 @@ const Emoji = (() => {
     }
     return '';
   }
-  return { zoek };
+  return { zoek, alle: Object.keys(LIJST) };
 })();

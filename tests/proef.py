@@ -8,6 +8,7 @@ import struct
 import sys
 import threading
 import zlib
+from datetime import date, timedelta
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -179,7 +180,7 @@ with sync_playwright() as p:
     klopt("afvinken en aantal komen samen", namen(a, "klaar") == namen(b, "klaar") == ["Brood"]
           and b.locator(".tegel", has_text="Melk").locator("output").inner_text() == "3×")
 
-    a.get_by_role("button", name="Foto of verwijderen: Kaas").click()
+    a.get_by_role("button", name="Aanpassen: Kaas").click()
     a.click("#verwijder")
     sync(a)
     b.locator(".tegel", has_text="Kaas").get_by_role("button", name="Meer").click()   # nog de oude lijst
@@ -205,7 +206,7 @@ with sync_playwright() as p:
     klopt("later alsnog verstuurd", "Eieren" in {i["naam"] for i in github.lijst()["items"]})
 
     print("Foto")
-    a.get_by_role("button", name="Foto of verwijderen: Melk").click()
+    a.get_by_role("button", name="Aanpassen: Melk").click()
     a.set_input_files("#foto-kies", files=[{"name": "melk.png", "mimeType": "image/png", "buffer": png(600, 400)}])
     a.wait_for_selector("img.plaatje")
     sync(a)
@@ -213,6 +214,90 @@ with sync_playwright() as p:
     sync(b)
     maat = b.locator(".tegel", has_text="Melk").locator("img").evaluate("i => [i.naturalWidth, i.naturalHeight]")
     klopt("het andere apparaat ziet de foto, 256x256", maat == [256, 256])
+
+    a.click("#product-dicht")
+
+    print("Prijs, winkel en naam")
+    klopt("prijzen lezen", a.evaluate("""() => JSON.stringify(['1,29', '€ 2', '.5', '', 'abc', '1,234'].map(t => String(Winkels.leesPrijs(t))))""")
+          == '["129","200","50","null","NaN","NaN"]')
+
+    def pas_aan(pagina, naam, nieuw=None, prijs=None, winkel=None, andere=None):
+        pagina.get_by_role("button", name="Aanpassen: " + naam).click()
+        if nieuw:
+            pagina.fill("#product-naam", nieuw)
+        if prijs is not None:
+            pagina.fill("#product-prijs", prijs)
+        if winkel is not None:
+            pagina.select_option("#product-winkel", winkel)
+        if andere:
+            pagina.fill("#andere-winkel", andere)
+        pagina.click("#product-form button[type=submit]")
+        expect(pagina.locator("#product")).to_be_hidden()
+
+    pas_aan(a, "Melk", nieuw="Halfvolle melk", prijs="1,19", winkel="ah")
+    pas_aan(a, "Appels", prijs="2.50", winkel="lidl")
+    pas_aan(a, "Eieren", winkel="anders", andere="Markt")
+    klopt("totaal is prijs keer aantal", a.inner_text("#totaal-bedrag") == "€ 6,07")
+    klopt("totaal per winkel", a.locator("#per-winkel li").count() == 3)
+    klopt("zonder prijs wordt gemeld", "1 product nog zonder prijs" in a.inner_text("#totaal-bij"))
+    klopt("de foto verhuist mee met de nieuwe naam", a.locator(".tegel", has_text="Halfvolle melk").locator("img").count() == 1)
+    sync(a)
+    sync(b)
+    melk = b.locator(".tegel", has_text="Halfvolle melk")
+    expect(melk.locator("img")).to_have_count(1)
+    klopt("het andere apparaat ziet naam, prijs en winkel",
+          melk.locator(".prijs").inner_text() == "€ 1,19" and melk.locator(".embleem").inner_text() == "AH")
+
+    a.get_by_role("button", name="Aanpassen: Appels").click()
+    a.click("#emoji-knop")
+    a.get_by_role("button", name="Plaatje 🍐").click()
+    a.click("#product-form button[type=submit]")
+    klopt("ander plaatje kiezen", a.locator(".tegel", has_text="Appels").locator(".plaatje").inner_text() == "🍐")
+    a.get_by_role("button", name="Aanpassen: Appels").click()
+    a.click("#verwijder")
+    voeg(a, "appels")
+    terug = a.locator(".tegel", has_text="appels")
+    klopt("opnieuw toevoegen onthoudt prijs en winkel",
+          terug.locator(".prijs").inner_text() == "€ 2,50" and terug.locator(".embleem").inner_text() == "Lidl")
+    a.get_by_role("button", name="Prijs van appels").click()
+    a.fill("#product-prijs", "duur")
+    a.click("#product-form button[type=submit]")
+    klopt("onleesbare prijs wordt gemeld", "1,29" in a.inner_text("#product-melding"))
+    a.screenshot(path=ROOT / "werk" / "aanpassen.png")
+    a.click("#product-dicht")
+    sync(a)
+
+    print("Aanbiedingen")
+    morgen = (date.today() + timedelta(days=1)).isoformat()
+    gisteren = (date.today() - timedelta(days=1)).isoformat()
+    def aanbod(naam, prijs, oud, tot):
+        return {"naam": naam, "actie": "VOOR " + str(prijs), "prijs": prijs, "oud": oud, "van": gisteren, "tot": tot, "plaatje": "", "groep": ""}
+    github.bestanden["aanbiedingen.json"] = json.dumps({"winkels": {"ah": {
+        "bijgewerkt": "2030-01-02T06:00:00+01:00", "fout": None, "folder": "https://www.ah.nl/bonus",
+        "aanbiedingen": [aanbod("AH Halfvolle melk", 99, 119, morgen), aanbod("Melkchocolade", 150, 200, morgen),
+                         aanbod("Verlopen kaas", 100, 200, gisteren)]}}}).encode()
+    a.click("#tab-aanbiedingen")
+    a.evaluate("Aanbiedingen.haal(true)")
+    expect(a.locator(".aanbod")).to_have_count(2)
+    klopt("verlopen aanbiedingen staan er niet bij", True)
+    klopt("bijgewerkt en geldigheid staan erbij", "Bijgewerkt op 2 januari" in a.inner_text("#aanbod-stand") and "t/m" in a.locator(".aanbod small").first.inner_text())
+    klopt("melk past niet bij melkchocolade", a.evaluate("[Aanbiedingen.past('melk', 'AH Halfvolle melk'), Aanbiedingen.past('melk', 'Melkchocolade')]") == [True, False])
+    a.fill("#zoek", "choco")
+    klopt("zoeken in de aanbiedingen", a.locator(".aanbod").count() == 1)
+    a.fill("#zoek", "")
+    a.get_by_role("button", name="Op de lijst: AH Halfvolle melk").click()
+    a.click("#tab-lijst")
+    nieuw = a.locator(".tegel", has_text="AH Halfvolle melk")
+    klopt("op de lijst met actieprijs en winkel", nieuw.locator(".prijs").inner_text() == "€ 0,99" and nieuw.locator(".embleem").inner_text() == "AH")
+    klopt("na de actie telt de gewone prijs weer",
+          a.evaluate("([g]) => Winkels.prijs({ prijs: 99, normaal: 119, actieTot: g })", [gisteren]) == 119)
+    a.get_by_role("button", name="Lidl", exact=True).click()
+    klopt("filteren op winkel", a.locator("#te-kopen .embleem").all_inner_texts() == ["Lidl"])
+    a.get_by_role("button", name="Alles", exact=True).click()
+    a.click("#instellingen-knop")
+    a.select_option("#tegelmaat", "klein")
+    a.click("#instellingen-dicht")
+    klopt("kleine tegels", a.locator(".tegel").first.bounding_box()["width"] < 130)
 
     print("Token en update")
     b.click("#instellingen-knop")

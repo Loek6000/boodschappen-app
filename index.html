@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com; img-src 'self' blob: data: https://static.ah.nl https://www.jumbo.com https://www.lidl.nl https://web-fileserver.dirk.nl https://prd.an-pcm.com">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#121417">
 <title>Boodschappen</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconen/icoon-192.png">
-<link rel="stylesheet" href="css/stijl.css?v=1.0">
+<link rel="stylesheet" href="css/stijl.css?v=1.1">
 </head>
 <body>
 <header>
@@ -20,31 +20,79 @@
   <button id="instellingen-knop" type="button" aria-label="Instellingen">⚙️</button>
 </header>
 
+<nav role="tablist">
+  <button id="tab-lijst" type="button" role="tab" aria-selected="true">🛒 Lijst</button>
+  <button id="tab-aanbiedingen" type="button" role="tab" aria-selected="false">🏷️ Aanbiedingen</button>
+</nav>
+
 <main>
+  <div id="lijst-blad">
+  <div id="filter" class="keuzes"></div>
   <p id="leeg" hidden>De lijst is leeg.<br>Typ hieronder wat je nodig hebt.</p>
+  <section id="totaal" hidden>
+    <p class="som"><span>Totaal nog te halen</span> <strong id="totaal-bedrag"></strong></p>
+    <ul id="per-winkel"></ul>
+    <p id="totaal-bij" class="klein"></p>
+  </section>
   <ul id="te-kopen" class="tegels"></ul>
   <section id="klaar-vak" hidden>
     <h2>In de kar</h2>
     <ul id="klaar" class="tegels"></ul>
     <button id="opruimen" type="button" class="stil">Afgevinkte verwijderen</button>
   </section>
+  </div>
+  <section id="aanbod-blad" hidden>
+    <div id="winkelkeuze" class="keuzes"></div>
+    <div id="aanbod-stand"></div>
+    <a id="folder" class="knop" target="_blank" rel="noopener" hidden>Folder openen</a>
+    <input id="zoek" type="search" placeholder="Zoek in de aanbiedingen" aria-label="Zoeken">
+    <ul id="aanbod"></ul>
+    <button id="meer-aanbod" type="button" class="stil" hidden>Meer tonen</button>
+  </section>
   <p id="voet"></p>
   <button id="nieuwe-versie" type="button" class="stil" hidden>Nieuwe versie</button>
 </main>
 
 <form id="toevoegen" autocomplete="off">
-  <input id="naam" type="text" placeholder="Wat heb je nodig?" maxlength="60" enterkeyhint="done" aria-label="Product">
+  <input id="naam" type="text" placeholder="Wat heb je nodig?" maxlength="60" enterkeyhint="done" aria-label="Product" list="eerder">
+  <datalist id="eerder"></datalist>
   <button type="submit" aria-label="Toevoegen">+</button>
 </form>
 
 <dialog id="product">
-  <h2 id="product-naam"></h2>
-  <label class="knop">Foto kiezen of maken
-    <input id="foto-kies" type="file" accept="image/*" hidden>
-  </label>
-  <button id="foto-weg" type="button" class="stil">Foto weghalen</button>
-  <button id="verwijder" type="button" class="gevaar">Van de lijst halen</button>
-  <button id="product-dicht" type="button" class="stil">Sluiten</button>
+  <form id="product-form" autocomplete="off" novalidate>
+    <div id="product-plaatje"></div>
+    <label>Naam
+      <input id="product-naam" type="text" maxlength="60">
+    </label>
+    <label>Prijs per stuk (€)
+      <input id="product-prijs" type="text" inputmode="decimal" maxlength="10" placeholder="1,29">
+    </label>
+    <label>Winkel
+      <select id="product-winkel">
+        <option value="">Geen winkel</option>
+        <option value="ah">Albert Heijn</option>
+        <option value="lidl">Lidl</option>
+        <option value="jumbo">Jumbo</option>
+        <option value="aldi">Aldi</option>
+        <option value="plus">Plus</option>
+        <option value="anders">Andere winkel…</option>
+      </select>
+    </label>
+    <label id="andere-vak">Naam van de winkel
+      <input id="andere-winkel" type="text" maxlength="20">
+    </label>
+    <p id="product-melding" role="status"></p>
+    <label class="knop">Foto kiezen of maken
+      <input id="foto-kies" type="file" accept="image/*" hidden>
+    </label>
+    <button id="emoji-knop" type="button" class="stil">Ander plaatje kiezen</button>
+    <div id="emoji-vak" hidden></div>
+    <button id="foto-weg" type="button" class="stil">Eigen plaatje weghalen</button>
+    <button type="submit" class="hoofd">Opslaan</button>
+    <button id="verwijder" type="button" class="gevaar">Van de lijst halen</button>
+    <button id="product-dicht" type="button" class="stil">Sluiten zonder opslaan</button>
+  </form>
 </dialog>
 
 <dialog id="instellingen">
@@ -57,6 +105,12 @@
       <input id="token" type="password" autocomplete="off" spellcheck="false">
     </label>
     <p class="klein">Het token blijft alleen op dit apparaat.</p>
+    <label>Tegels
+      <select id="tegelmaat">
+        <option value="groot">Groot</option>
+        <option value="klein">Klein</option>
+      </select>
+    </label>
     <p id="instel-melding" role="status"></p>
     <button type="submit">Opslaan</button>
     <button id="token-wis" type="button" class="stil">Token wissen</button>
@@ -73,13 +127,16 @@
 <dialog id="bijgewerkt-melding">
   <h2>Bijgewerkt</h2>
   <p id="bijgewerkt-versie"></p>
+  <ul id="bijgewerkt-nieuw"></ul>
   <button id="bijgewerkt-ok" type="button">Oké</button>
 </dialog>
 
-<script src="js/config.js?v=1.0"></script>
-<script src="js/samenvoegen.js?v=1.0"></script>
-<script src="js/emoji.js?v=1.0"></script>
-<script src="js/github.js?v=1.0"></script>
-<script src="js/app.js?v=1.0"></script>
+<script src="js/config.js?v=1.1"></script>
+<script src="js/samenvoegen.js?v=1.1"></script>
+<script src="js/emoji.js?v=1.1"></script>
+<script src="js/winkels.js?v=1.1"></script>
+<script src="js/github.js?v=1.1"></script>
+<script src="js/app.js?v=1.1"></script>
+<script src="js/aanbiedingen.js?v=1.1"></script>
 </body>
 </html>
