@@ -1,6 +1,6 @@
 // Werkt zonder internet: eerst het net proberen, anders de bewaarde kopie.
 const KAST = 'boodschappen';
-const BESTANDEN = ['./', 'index.html', 'css/stijl.css', 'js/config.js', 'js/samenvoegen.js', 'js/emoji.js', 'js/winkels.js', 'js/github.js', 'js/app.js', 'js/aanbiedingen.js', 'js/afdelingen.js', 'js/prijzen.js',
+const BESTANDEN = ['./', 'index.html', 'css/stijl.css', 'js/config.js', 'js/samenvoegen.js', 'js/emoji.js', 'js/winkels.js', 'js/github.js', 'js/app.js', 'js/aanbiedingen.js', 'js/soorten.js', 'js/afdelingen.js', 'js/prijzen.js',
   'manifest.webmanifest', 'iconen/icoon-192.png', 'iconen/icoon-512.png'];
 
 self.addEventListener('install', e => e.waitUntil(

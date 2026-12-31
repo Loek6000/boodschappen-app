@@ -10,7 +10,8 @@ const Aanbiedingen = (() => {
   const PER_KEER = 60;
   let data = lees('aanbiedingen', { winkels: {} });
   let opgehaald = 0;
-  let gekozen = 'ah';
+  let gekozen = '';                              // '' is: alle winkels
+  let soort = '';
   let aantal = PER_KEER;
   let melding = '';
 
@@ -69,27 +70,34 @@ const Aanbiedingen = (() => {
     teken_();
   }
 
+  // Een grotere versie van het plaatje, waar de winkel die heeft.
+  const groot = adres => adres.replace('200x200', '400x400').replace('rendition=200px', 'rendition=708px').replace(/\?width=200$/, '?width=400');
+
   function neemOver(a, knopje) {
     const item = voegToe(a.naam.slice(0, 60));
     if (!item) return;
-    const verandering = { winkel: gekozen };
+    const verandering = { winkel: a.winkel };
     if (a.prijs != null) Object.assign(verandering, { normaal: a.oud ?? Winkels.prijs(item), prijs: a.prijs, actieTot: a.tot || '' });
     wijzig(item.id, verandering);
     knopje.textContent = '✓';
   }
 
-  function rij(a) {
+  function kaart(a) {
     const li = maak('li', 'aanbod');
+    const beeld = maak('div', 'beeld');
     if (a.plaatje) {
       const img = maak('img');
       img.alt = '';
-      img.src = a.plaatje;
-      img.onerror = () => { img.style.visibility = 'hidden'; };
-      li.append(img);
-    } else li.append(maak('span', 'geen-beeld', Emoji.zoek(a.naam) || '🏷️'));
+      img.src = groot(a.plaatje);
+      // Bestaat de grote versie niet, dan de gewone.
+      img.onerror = () => { if (img.src !== a.plaatje) img.src = a.plaatje; else img.style.visibility = 'hidden'; };
+      beeld.append(img);
+    } else beeld.append(maak('span', 'geen-beeld', Emoji.zoek(a.naam) || '🏷️'));
+    beeld.append(Winkels.embleem(a.winkel));
+    if (a.actie) beeld.append(maak('span', 'actie', a.actie));
+    li.append(beeld, maak('b', '', a.naam));
+    const onder = maak('div', 'onder');
     const tekst = maak('div', 'tekst');
-    tekst.append(maak('b', '', a.naam));
-    if (a.actie) tekst.append(maak('span', 'actie', a.actie));
     if (a.prijs != null) {
       const prijs = maak('span', 'bedragen');
       prijs.append(maak('strong', '', Winkels.euro(a.prijs)));
@@ -98,51 +106,77 @@ const Aanbiedingen = (() => {
     }
     tekst.append(maak('small', '', geldigheid(a)));
     const plus = knop('erbij', '+', 'Op de lijst: ' + a.naam, () => neemOver(a, plus));
-    li.append(tekst, plus);
+    onder.append(tekst, plus);
+    li.append(onder);
     return li;
   }
 
+  function keuze(tekst, aan, doen, inhoud) {
+    const k = knop('keuze', inhoud ? undefined : tekst, tekst, doen);
+    if (inhoud) k.append(inhoud);
+    k.setAttribute('aria-pressed', String(aan));
+    return k;
+  }
+  const zoekt = (a, termen) => {
+    const tekst = Samenvoegen.slug(a.naam + ' ' + a.groep + ' ' + a.actie);
+    // "spa water" vindt ook "spawater".
+    return termen.every(t => tekst.includes(t)) || tekst.replace(/-/g, '').includes(termen.join(''));
+  };
+
   // Alles van het tabblad opnieuw op het scherm.
   function teken_() {
-    $('winkelkeuze').replaceChildren(...WINKELS.map(w => {
-      const k = knop('keuze', undefined, Winkels.naam(w), () => { gekozen = w; aantal = PER_KEER; teken_(); });
-      k.append(Winkels.embleem(w));
-      k.setAttribute('aria-pressed', String(w === gekozen));
-      return k;
-    }));
-    const winkel = data.winkels[gekozen];
+    const kies = w => () => { gekozen = w; aantal = PER_KEER; teken_(); };
+    $('winkelkeuze').replaceChildren(keuze('Alle winkels', !gekozen, kies('')),
+      ...WINKELS.map(w => keuze(Winkels.naam(w), w === gekozen, kies(w), Winkels.embleem(w))));
+
     const zoek = $('zoek').value.trim() ? woorden($('zoek').value) : [];
-    const alle = geldig(gekozen);
-    const gevonden = zoek.length ? alle.filter(a => zoek.every(z => Samenvoegen.slug(a.naam + ' ' + a.groep).includes(z))) : alle;
+    const winkels = gekozen ? [gekozen] : WINKELS;
+    const alle = winkels.flatMap(w => geldig(w).map(a => ({ ...a, winkel: w, soort: Soorten.van(a) })));
+    const gevonden = zoek.length ? alle.filter(a => zoekt(a, zoek)) : alle;
+
+    // Alleen de soorten die er nu zijn.
+    const soorten = Object.keys(Soorten.LIJST).filter(s => gevonden.some(a => a.soort === s));
+    if (soort && !soorten.includes(soort)) soort = '';
+    const kiesSoort = s => () => { soort = s; aantal = PER_KEER; teken_(); };
+    $('soortkeuze').replaceChildren(...(soorten.length > 1 ? [keuze('Alle soorten', !soort, kiesSoort('')),
+      ...soorten.map(s => keuze(Soorten.LIJST[s], s === soort, kiesSoort(s)))] : []));
+    const tonen = gevonden.filter(a => !soort || a.soort === soort)
+      .sort((a, b) => soorten.indexOf(a.soort) - soorten.indexOf(b.soort));
 
     const regels = [];
+    const winkel = data.winkels[gekozen];
     if (melding) regels.push(melding);
-    else if (FOLDERS[gekozen]) regels.push(Winkels.naam(gekozen) + ' heeft alleen een online folder.');
-    else if (winkel?.bijgewerkt) {
-      regels.push('Bijgewerkt op ' + tijdstip(winkel.bijgewerkt) + ' · ' + gevonden.length + ' aanbiedingen');
-      const tot = alle.map(a => a.tot).filter(Boolean).sort();
-      // De datum die het vaakst voorkomt is het einde van de actieweek.
-      const week = tot.sort((a, b) => tot.filter(t => t === b).length - tot.filter(t => t === a).length)[0];
-      if (week) regels.push('De meeste gelden t/m ' + datum(week));
-      if (winkel.fout) regels.push('⚠️ Ophalen lukte de laatste keer niet; dit zijn oudere gegevens.');
-    } else regels.push('Nog geen aanbiedingen van ' + Winkels.naam(gekozen) + '.');
+    if (FOLDERS[gekozen]) regels.push(Winkels.naam(gekozen) + ' heeft alleen een online folder.');
+    else {
+      const stand = winkels.map(w => data.winkels[w]?.bijgewerkt).filter(Boolean).sort().at(-1);
+      if (stand) regels.push('Bijgewerkt op ' + tijdstip(stand) + ' · ' + tonen.length + ' aanbiedingen');
+      else if (!melding) regels.push('Nog geen aanbiedingen.');
+      if (winkel?.fout) regels.push('⚠️ Ophalen lukte de laatste keer niet; dit zijn oudere gegevens.');
+      if (zoek.length && !gekozen) {
+        const per = WINKELS.map(w => [w, gevonden.filter(a => a.winkel === w).length]).filter(([, n]) => n);
+        regels.push(per.length ? 'Gevonden bij: ' + per.map(([w, n]) => `${Winkels.naam(w)} (${n})`).join(', ')
+          : 'Bij geen winkel in de aanbieding.');
+        regels.push('Vomar en Plus kan ik niet doorzoeken: kijk daar in de folder.');
+      } else if (zoek.length && !gevonden.length) regels.push('Niet in de aanbieding bij deze winkel.');
+    }
     $('aanbod-stand').replaceChildren(...regels.map(r => maak('p', 'klein', r)));
 
     const folder = FOLDERS[gekozen] || winkel?.folder;
     $('folder').hidden = !folder;
     if (folder) $('folder').href = folder;
     $('zoek').hidden = !!FOLDERS[gekozen];
-    $('aanbod').replaceChildren(...gevonden.slice(0, aantal).map(rij));
-    $('meer-aanbod').hidden = gevonden.length <= aantal;
+    const rijen = [];
+    let vorige = '';
+    for (const a of tonen.slice(0, aantal)) {
+      if (a.soort !== vorige) rijen.push(maak('li', 'zone', Soorten.LIJST[a.soort]));
+      vorige = a.soort;
+      rijen.push(kaart(a));
+    }
+    $('aanbod').replaceChildren(...rijen);
+    $('meer-aanbod').hidden = tonen.length <= aantal;
   }
 
-  function open(zoekterm, winkel) {
-    if (zoekterm !== undefined) {
-      $('zoek').value = zoekterm;
-      gekozen = winkel && data.winkels[winkel] ? winkel
-        : WINKELS.find(w => geldig(w).some(a => past(zoekterm, a.naam))) || gekozen;
-      aantal = PER_KEER;
-    }
+  function open() {
     toonTab('aanbiedingen');
     teken_();
     haal();
