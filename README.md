@@ -50,9 +50,9 @@ Open het adres in Chrome, tik op **⋮ → Toevoegen aan startscherm → Install
 Het tabblad **🏷️ Aanbiedingen** toont Albert Heijn, Jumbo, Lidl, Dirk en Aldi. Van Vomar en Plus is er
 alleen een knop naar de folder. Met **+** zet je een aanbieding op de lijst.
 
-GitHub haalt ze twee keer per dag op: kopieer `gereedschap/aanbiedingen.yml` in `boodschappen-data` naar
-`.github/workflows/aanbiedingen.yml`. Met de hand verversen: tabblad **Actions → Aanbiedingen → Run workflow**.
-Het is geen officiële koppeling; verandert een winkel zijn site, dan kan die winkel uitvallen.
+GitHub haalt ze twee keer per dag op (`.github/workflows/aanbiedingen.yml`) en zet ze in de tak `gegevens`.
+Iedereen die de app opent ziet ze, ook zonder GitHub. Met de hand verversen: tabblad **Actions → Aanbiedingen →
+Run workflow**. Het is geen officiële koppeling; verandert een winkel zijn site, dan kan die winkel uitvallen.
 
 ## Updates
 Staat er een nieuwe versie online, dan komt er een melding met **Nu vernieuwen**.

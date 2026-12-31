@@ -1,5 +1,5 @@
 // Het tabblad met aanbiedingen. Het bestand aanbiedingen.json wordt twee keer per dag door
-// GitHub in de privé-repository gezet (gereedschap/aanbiedingen.py).
+// GitHub in de tak "gegevens" gezet (gereedschap/aanbiedingen.py) en is voor iedereen leesbaar.
 const Aanbiedingen = (() => {
   const WINKELS = ['ah', 'jumbo', 'lidl', 'dirk', 'aldi', 'vomar', 'plus'];
   // Deze winkels zetten hun prijzen alleen in een folder: daar is een knop naartoe.
@@ -53,16 +53,18 @@ const Aanbiedingen = (() => {
   $('reclame-dicht').onclick = () => $('reclame').close();
 
   async function haal(nu) {
-    if (!inlog.token || !inlog.gebruiker) { melding = 'Stel eerst GitHub in (⚙️), dan komen de aanbiedingen hier.'; return teken_(); }
     if (!nu && Date.now() - opgehaald < 3600000) return;
     try {
-      data = await GitHub.leesAanbiedingen(inlog);
+      const antwoord = await fetch(CONFIG.aanbiedingen, { cache: 'no-cache' });
+      if (!antwoord.ok) throw Object.assign(new Error('HTTP ' + antwoord.status), { status: antwoord.status });
+      data = await antwoord.json();
       opgehaald = Date.now();
       melding = '';
       zet('aanbiedingen', data);
       teken();
     } catch (e) {
-      melding = e.status === 404 ? 'De aanbiedingen zijn nog niet opgehaald.' : foutTekst(e);
+      melding = e.status === 404 ? 'De aanbiedingen zijn nog niet opgehaald.'
+        : e.status ? 'Aanbiedingen ophalen mislukt (' + e.status + ')' : 'Offline: dit zijn de laatst opgehaalde aanbiedingen.';
     }
     teken_();
   }

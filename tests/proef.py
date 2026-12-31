@@ -96,9 +96,14 @@ with sync_playwright() as p:
     github = NepGitHub()
     meldingen = []
 
+    def aanbiedingen(route):
+        inhoud = github.bestanden.get("aanbiedingen.json")
+        route.fulfill(status=200 if inhoud else 404, headers={"Access-Control-Allow-Origin": "*"}, body=inhoud or b"")
+
     def apparaat(sw="block"):
         context = browser.new_context(service_workers=sw, viewport={"width": 390, "height": 800})
         context.route("https://api.github.com/**", github.verwerk)
+        context.route("https://raw.githubusercontent.com/**", aanbiedingen)
         context.add_init_script("if (!localStorage.getItem('boodschappen.inlog')) localStorage.setItem("
                                 "'boodschappen.inlog', JSON.stringify({gebruiker:'proef', token:'proef'}))")
         pagina = context.new_page()
@@ -334,6 +339,15 @@ with sync_playwright() as p:
     a.select_option("#tegelmaat", "klein")
     a.click("#instellingen-dicht")
     klopt("kleine tegels", a.locator(".tegel").first.bounding_box()["width"] < 130)
+
+    zonder = browser.new_context(service_workers="block")
+    zonder.route("https://raw.githubusercontent.com/**", aanbiedingen)
+    gast = zonder.new_page()
+    gast.goto(ADRES)
+    gast.click("#tab-aanbiedingen")
+    expect(gast.locator(".aanbod")).to_have_count(2)
+    klopt("ook zonder GitHub zijn de aanbiedingen te zien", True)
+    zonder.close()
 
     print("Token en update")
     b.click("#instellingen-knop")

@@ -1,0 +1,34 @@
+# Zet de aanbiedingen twee keer per dag in de tak "gegevens", openbaar leesbaar voor de app.
+name: Aanbiedingen
+on:
+  schedule:
+    - cron: '37 4,13 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/aanbiedingen.yml', 'gereedschap/aanbiedingen.py']
+permissions:
+  contents: write
+concurrency: aanbiedingen
+jobs:
+  ophalen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ophalen en bewaren
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@users.noreply.github.com
+          data="$RUNNER_TEMP/data"
+          if git fetch origin gegevens; then
+            git worktree add -B gegevens "$data" FETCH_HEAD
+          else
+            git worktree add --detach "$data"
+            git -C "$data" checkout --orphan gegevens
+            git -C "$data" rm -rfq .
+          fi
+          python3 gereedschap/aanbiedingen.py "$data/aanbiedingen.json"
+          git -C "$data" add aanbiedingen.json
+          git -C "$data" commit -qm "Aanbiedingen bijgewerkt" || exit 0
+          git -C "$data" push origin gegevens

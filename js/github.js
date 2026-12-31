@@ -51,7 +51,5 @@ const GitHub = (() => {
 
   const leesFoto = (inlog, slug) => vraag(inlog, `images/${slug}.webp`, {}, true);
 
-  const leesAanbiedingen = async inlog => JSON.parse(await (await vraag(inlog, 'aanbiedingen.json', {}, true)).text());
-
-  return { leesLijst, schrijfLijst, schrijfFoto, leesFoto, leesAanbiedingen };
+  return { leesLijst, schrijfLijst, schrijfFoto, leesFoto };
 })();

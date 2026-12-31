@@ -1,10 +1,9 @@
 const CONFIG = {
   repo: 'boodschappen-data',
-  versie: '1.2',                                        // ophogen met gereedschap/versie.py
+  versie: '1.3',                                        // ophogen met gereedschap/versie.py
   nieuw: [                                              // staat in de melding na het bijwerken
-    'Tabblad Prijzen: zie hoe een prijs verandert',
-    'Je ziet bij een product of het in de reclame is',
-    'De lijst staat op volgorde van je route door de winkel',
+    'Aanbiedingen werken nu voor iedereen, ook zonder GitHub',
   ],
-  bijgewerkt: '31 december 2026 om 13:16',
+  aanbiedingen: 'https://raw.githubusercontent.com/Loek6000/boodschappen-app/gegevens/aanbiedingen.json',
+  bijgewerkt: '31 december 2026 om 13:33',
 };
