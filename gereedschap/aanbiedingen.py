@@ -48,12 +48,14 @@ def dag(waarde):
     return (tijd.astimezone(TIJDZONE) if tijd.tzinfo else tijd).date().isoformat()
 
 
-def aanbieding(naam, actie="", prijs=None, oud=None, van=None, tot=None, plaatje="", groep=""):
+def aanbieding(naam, actie="", prijs=None, oud=None, van=None, tot=None, plaatje="", groep="", uitleg=(), link=""):
     if tot and tot > "2090":        # "tot nader bericht"
         tot = None
     return {"naam": " ".join(naam.split()), "actie": " ".join((actie or "").split()), "prijs": prijs,
             "oud": oud if oud and prijs and oud > prijs else None, "van": van, "tot": tot,
-            "plaatje": plaatje or "", "groep": groep or ""}
+            "plaatje": plaatje or "", "groep": groep or "",
+            "uitleg": [" ".join(html.unescape(re.sub(r"<[^>]+>", " ", r)).split())[:300] for r in uitleg if r],
+            "link": link or ""}
 
 
 def nuxt(pagina):
@@ -101,7 +103,8 @@ def albert_heijn():
                 plaatjes = sorted(g.get("images") or [], key=lambda p: abs(p["width"] - 200))
                 uit.append(aanbieding(g["segmentDescription"], g.get("discountDescription"),
                                       van=g.get("bonusStartDate"), tot=g.get("bonusEndDate"),
-                                      plaatje=plaatjes[0]["url"] if plaatjes else "", groep=g.get("category")))
+                                      plaatje=plaatjes[0]["url"] if plaatjes else "", groep=g.get("category"),
+                                      uitleg=g.get("extraDescriptions") or []))
             elif "product" in rij:
                 p = rij["product"]
                 plaatjes = sorted(p.get("images") or [], key=lambda x: abs(x["width"] - 200))
@@ -110,7 +113,9 @@ def albert_heijn():
                                       prijs=centen(p.get("currentPrice")) if vast else None,
                                       oud=centen(p.get("priceBeforeBonus")),
                                       van=p.get("bonusStartDate"), tot=p.get("bonusEndDate"),
-                                      plaatje=plaatjes[0]["url"] if plaatjes else "", groep=p.get("mainCategory")))
+                                      plaatje=plaatjes[0]["url"] if plaatjes else "", groep=p.get("mainCategory"),
+                                      uitleg=[p.get("salesUnitSize"), p.get("unitPriceDescription"), *(p.get("extraDescriptions") or [])],
+                                      link=p.get("webshopId") and f"https://www.ah.nl/producten/product/wi{p['webshopId']}"))
     return uit, periode.get("bonusFolderUrl")
 
 
@@ -124,7 +129,9 @@ def jumbo():
                     continue
                 actie = ", ".join(t["text"] for t in p.get("tags") or [])
                 uit.append(aanbieding(p["title"], actie, van=dag((p.get("start") or {}).get("iso")),
-                                      tot=dag((p.get("end") or {}).get("iso")), plaatje=p.get("image")))
+                                      tot=dag((p.get("end") or {}).get("iso")), plaatje=p.get("image"),
+                                      uitleg=[p.get("subtitle"), p.get("disclaimer"), (p.get("durationTexts") or {}).get("description")],
+                                      link=p.get("url") and urllib.parse.urljoin("https://www.jumbo.com", p["url"])))
     return uit, "https://www.jumbo.com/aanbiedingen"
 
 
@@ -145,7 +152,9 @@ def lidl():
         van = dag(regio.get("startDate") or badge.get("validFrom"))
         tot = dag(regio.get("endDate") or badge.get("validUntil"))
         uit.append(aanbieding(p["fullTitle"], " · ".join(x for x in (actie, inhoud) if x), prijs=nu, van=van, tot=tot,
-                              plaatje=p.get("image"), groep=p.get("category")))
+                              plaatje=p.get("image"), groep=p.get("category"),
+                              uitleg=[(p.get("keyfacts") or {}).get("description"), badge.get("badges", [{}])[0].get("text")],
+                              link=p.get("canonicalPath") and "https://www.lidl.nl" + p["canonicalPath"]))
     return uit, adres
 
 
@@ -157,9 +166,12 @@ def dirk():
         for p in groep["offers"]:
             artikelen = p.get("products") or p.get("articles") or []
             beeld = next((a["productInformation"].get("image") for a in artikelen if a.get("productInformation")), None)
+            namen = list(dict.fromkeys(a["productInformation"].get("headerText") for a in artikelen
+                                       if (a.get("productInformation") or {}).get("headerText")))[:8]
             uit.append(aanbieding(p["description"], p.get("packagingDescription"), prijs=centen(p.get("actionPrice")),
                                   oud=centen(p.get("minPrice")), van=dag(p.get("disclaimerStartDate")),
                                   tot=dag(p.get("disclaimerEndDate")), groep=groep.get("name"),
+                                  uitleg=["Keuze uit: " + ", ".join(namen) if len(namen) > 1 else "".join(namen)],
                                   plaatje=beeld and "https://web-fileserver.dirk.nl/" + urllib.parse.quote(beeld) + "?width=200"))
     return uit, adres
 
@@ -183,7 +195,8 @@ def aldi():
             uit.append(aanbieding(naam, " · ".join(x for x in (actie, p.get("salesUnit")) if x),
                                   prijs=centen(prijs["priceValue"]), oud=centen(oud),
                                   van=dag(prijs.get("validFrom")), tot=dag(prijs["validUntil"]),
-                                  plaatje=beeld and beeld + "?width=200"))
+                                  plaatje=beeld and beeld + "?width=200",
+                                  uitleg=[p.get("shortDescription"), p.get("longDescription")]))
     return uit, adres
 
 

@@ -210,6 +210,12 @@ function toonTab(naam) {
   scrollTo(0, 0);
 }
 
+function zetAanbodmaat(maat) {
+  zet('aanbodmaat', maat);
+  $('aanbod').className = 'maat-' + maat;
+  $('aanbodmaat').value = maat;
+}
+
 /* ---------- route door de winkel ---------- */
 function tekenRoute() {
   const winkel = $('route-winkel').value;
@@ -502,6 +508,7 @@ function openInstellingen() {
   $('gebruiker').value = inlog.gebruiker || (location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '');
   $('token').value = inlog.token;
   $('instel-melding').textContent = '';
+  $('geavanceerd').open = false;
   $('instellingen').showModal();
 }
 $('instellingen-knop').onclick = openInstellingen;
@@ -514,7 +521,8 @@ $('route-dicht').onclick = () => $('route').close();
 $('product-prijs').oninput = () => { prijsGetypt = true; };
 $('product-afdeling').replaceChildren(...Object.keys(Afdelingen.LIJST).map(c => new Option(Afdelingen.naam(c), c)));
 $('tegelmaat').onchange = () => zetTegels($('tegelmaat').value);
-$('status').onclick = () => (inlog.token ? sync() : openInstellingen());
+$('aanbodmaat').onchange = () => zetAanbodmaat($('aanbodmaat').value);
+$('status').onclick = () => { if (inlog.token) return sync(); openInstellingen(); $('geavanceerd').open = true; };
 $('instellingen-dicht').onclick = () => $('instellingen').close();
 $('instellingen-form').onsubmit = async e => {
   e.preventDefault();
@@ -528,6 +536,7 @@ $('instellingen-form').onsubmit = async e => {
   if (navigator.storage?.persist) navigator.storage.persist();
 };
 $('token-wis').onclick = () => {
+  if (!confirm('Token wissen? Dit apparaat synchroniseert dan niet meer.')) return;
   inlog = { ...inlog, token: '' };
   zet('inlog', inlog);
   $('token').value = '';
@@ -556,6 +565,7 @@ addEventListener('storage', e => {
 
 $('voet').textContent = `versie ${CONFIG.versie} · ${CONFIG.bijgewerkt} · Loek K.`;
 zetTegels(lees('tegels', 'groot'));
+zetAanbodmaat(lees('aanbodmaat', 'groot'));
 // aanbiedingen.js komt na dit bestand: pas tekenen als alles geladen is.
 addEventListener('DOMContentLoaded', () => {
 if (Prijzen.begin()) bewaar();

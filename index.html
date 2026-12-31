@@ -9,7 +9,7 @@
 <title>Boodschappen</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconen/icoon-192.png">
-<link rel="stylesheet" href="css/stijl.css?v=1.7">
+<link rel="stylesheet" href="css/stijl.css?v=1.9">
 </head>
 <body>
 <header>
@@ -127,25 +127,44 @@
 
 <dialog id="instellingen">
   <form id="instellingen-form">
-    <h2>Synchroniseren met GitHub</h2>
-    <label>GitHub-gebruikersnaam
-      <input id="gebruiker" type="text" autocapitalize="off" spellcheck="false">
-    </label>
-    <label>Token (alleen voor boodschappen-data)
-      <input id="token" type="password" autocomplete="off" spellcheck="false">
-    </label>
-    <p class="klein">Het token blijft alleen op dit apparaat.</p>
-    <label>Tegels
+    <h2>Instellingen</h2>
+    <label>Tegels op de lijst
       <select id="tegelmaat">
         <option value="groot">Groot</option>
         <option value="klein">Klein</option>
       </select>
     </label>
-    <p id="instel-melding" role="status"></p>
-    <button type="submit">Opslaan</button>
-    <button id="token-wis" type="button" class="stil">Token wissen</button>
-    <button id="instellingen-dicht" type="button" class="stil">Sluiten</button>
+    <label>Foto's bij de aanbiedingen
+      <select id="aanbodmaat">
+        <option value="klein">Klein (in een rij)</option>
+        <option value="middel">Middel (drie naast elkaar)</option>
+        <option value="groot">Groot (twee naast elkaar)</option>
+        <option value="enorm">Extra groot (één per rij)</option>
+      </select>
+    </label>
+    <button id="instellingen-dicht" type="button" class="hoofd">Klaar</button>
+    <details id="geavanceerd">
+      <summary>Geavanceerde instellingen</summary>
+      <h3>Synchroniseren met GitHub</h3>
+      <label>GitHub-gebruikersnaam
+        <input id="gebruiker" type="text" autocapitalize="off" spellcheck="false">
+      </label>
+      <label>Token (alleen voor boodschappen-data)
+        <input id="token" type="password" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="klein">Het token blijft alleen op dit apparaat.</p>
+      <p id="instel-melding" role="status"></p>
+      <button type="submit" class="stil">Koppeling opslaan</button>
+      <button id="token-wis" type="button" class="gevaar">Token wissen</button>
+    </details>
   </form>
+</dialog>
+
+<dialog id="aanbieding">
+  <div id="aanbieding-inhoud"></div>
+  <button id="aanbieding-erbij" type="button" class="hoofd">Op de lijst zetten</button>
+  <a id="aanbieding-link" class="knop" target="_blank" rel="noopener">Bekijk bij de winkel</a>
+  <button id="aanbieding-dicht" type="button" class="stil">Sluiten</button>
 </dialog>
 
 <dialog id="update-melding">
@@ -161,15 +180,15 @@
   <button id="bijgewerkt-ok" type="button">Oké</button>
 </dialog>
 
-<script src="js/config.js?v=1.7"></script>
-<script src="js/samenvoegen.js?v=1.7"></script>
-<script src="js/emoji.js?v=1.7"></script>
-<script src="js/winkels.js?v=1.7"></script>
-<script src="js/afdelingen.js?v=1.7"></script>
-<script src="js/soorten.js?v=1.7"></script>
-<script src="js/github.js?v=1.7"></script>
-<script src="js/app.js?v=1.7"></script>
-<script src="js/aanbiedingen.js?v=1.7"></script>
-<script src="js/prijzen.js?v=1.7"></script>
+<script src="js/config.js?v=1.9"></script>
+<script src="js/samenvoegen.js?v=1.9"></script>
+<script src="js/emoji.js?v=1.9"></script>
+<script src="js/winkels.js?v=1.9"></script>
+<script src="js/afdelingen.js?v=1.9"></script>
+<script src="js/soorten.js?v=1.9"></script>
+<script src="js/github.js?v=1.9"></script>
+<script src="js/app.js?v=1.9"></script>
+<script src="js/aanbiedingen.js?v=1.9"></script>
+<script src="js/prijzen.js?v=1.9"></script>
 </body>
 </html>

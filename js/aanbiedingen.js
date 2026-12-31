@@ -74,17 +74,50 @@ const Aanbiedingen = (() => {
   const groot = adres => adres.replace('200x200', '400x400').replace('rendition=200px', 'rendition=708px').replace(/\?width=200$/, '?width=400');
 
   function neemOver(a, knopje) {
+    if (knopje.textContent === '✓') return;
     const item = voegToe(a.naam.slice(0, 60));
     if (!item) return;
-    const verandering = { winkel: a.winkel };
+    const verandering = { winkel: a.winkel, klaar: false };
     if (a.prijs != null) Object.assign(verandering, { normaal: a.oud ?? Winkels.prijs(item), prijs: a.prijs, actieTot: a.tot || '' });
     wijzig(item.id, verandering);
     knopje.textContent = '✓';
   }
 
+  let open_ = null;
+  function toonDetail(a) {
+    open_ = a;
+    const img = maak('img');
+    img.alt = '';
+    if (a.plaatje) {
+      img.src = groot(a.plaatje);
+      img.onerror = () => { if (img.src !== a.plaatje) img.src = a.plaatje; else img.hidden = true; };
+    } else img.hidden = true;
+    const inhoud = [img, Winkels.embleem(a.winkel), maak('h2', '', a.naam)];
+    if (a.actie) inhoud.push(maak('p', 'actie', a.actie));
+    if (a.prijs != null) {
+      const prijs = maak('p', 'bedragen');
+      prijs.append(maak('strong', '', Winkels.euro(a.prijs)));
+      if (a.oud) prijs.append(' in plaats van ', maak('s', '', Winkels.euro(a.oud)));
+      inhoud.push(prijs);
+    }
+    inhoud.push(maak('p', '', 'Geldig: ' + periode(a)));
+    for (const regel of a.uitleg || []) inhoud.push(maak('p', 'klein', regel));
+    $('aanbieding-inhoud').replaceChildren(...inhoud);
+    const link = a.link || data.winkels[a.winkel]?.folder;
+    $('aanbieding-link').hidden = !link;
+    if (link) $('aanbieding-link').href = link;
+    $('aanbieding-link').textContent = a.link ? 'Bekijk bij ' + Winkels.naam(a.winkel) : 'Folder van ' + Winkels.naam(a.winkel);
+    $('aanbieding-erbij').textContent = 'Op de lijst zetten';
+    $('aanbieding').showModal();
+    $('aanbieding').scrollTop = 0;
+  }
+  $('aanbieding-erbij').onclick = () => neemOver(open_, $('aanbieding-erbij'));
+  $('aanbieding-dicht').onclick = () => $('aanbieding').close();
+
   function kaart(a) {
     const li = maak('li', 'aanbod');
     const beeld = maak('div', 'beeld');
+    beeld.onclick = () => toonDetail(a);
     if (a.plaatje) {
       const img = maak('img');
       img.alt = '';
@@ -95,7 +128,7 @@ const Aanbiedingen = (() => {
     } else beeld.append(maak('span', 'geen-beeld', Emoji.zoek(a.naam) || '🏷️'));
     beeld.append(Winkels.embleem(a.winkel));
     if (a.actie) beeld.append(maak('span', 'actie', a.actie));
-    li.append(beeld, maak('b', '', a.naam));
+    li.append(beeld, knop('naamknop', a.naam, 'Bekijk ' + a.naam, () => toonDetail(a)));
     const onder = maak('div', 'onder');
     const tekst = maak('div', 'tekst');
     if (a.prijs != null) {
@@ -117,11 +150,18 @@ const Aanbiedingen = (() => {
     k.setAttribute('aria-pressed', String(aan));
     return k;
   }
-  const zoekt = (a, termen) => {
-    const tekst = Samenvoegen.slug(a.naam + ' ' + a.groep + ' ' + a.actie);
-    // "spa water" vindt ook "spawater".
-    return termen.every(t => tekst.includes(t)) || tekst.replace(/-/g, '').includes(termen.join(''));
-  };
+  // Zoeken gaat alleen op de naam. 2 = het woord zelf, 1 = het begin of einde van een woord, 0 = niet.
+  // Korte woorden tellen alleen als heel woord: "spa" is niet "Spaanse".
+  function score(naam, termen) {
+    const in_ = woorden(naam);
+    const samen = termen.join('');
+    if (in_.some((w, i) => w === samen || w + in_[i + 1] === samen)) return 2;
+    return Math.min(...termen.map(z => {
+      if (in_.some(w => [z, z + 's', z + 'en'].includes(w))) return 2;
+      if (z.length >= 5 && in_.some(w => w.includes(z))) return 1;           // "choco" vindt "melkchocolade"
+      return z.length === 4 && in_.some(w => w.startsWith(z) || w.endsWith(z) || w.endsWith(z + 's')) ? 1 : 0;
+    }));
+  }
 
   // Alles van het tabblad opnieuw op het scherm.
   function teken_() {
@@ -132,7 +172,7 @@ const Aanbiedingen = (() => {
     const zoek = $('zoek').value.trim() ? woorden($('zoek').value) : [];
     const winkels = gekozen ? [gekozen] : WINKELS;
     const alle = winkels.flatMap(w => geldig(w).map(a => ({ ...a, winkel: w, soort: Soorten.van(a) })));
-    const gevonden = zoek.length ? alle.filter(a => zoekt(a, zoek)) : alle;
+    const gevonden = zoek.length ? alle.map(a => ({ ...a, score: score(a.naam, zoek) })).filter(a => a.score) : alle;
 
     // Alleen de soorten die er nu zijn.
     const soorten = Object.keys(Soorten.LIJST).filter(s => gevonden.some(a => a.soort === s));
@@ -141,7 +181,7 @@ const Aanbiedingen = (() => {
     $('soortkeuze').replaceChildren(...(soorten.length > 1 ? [keuze('Alle soorten', !soort, kiesSoort('')),
       ...soorten.map(s => keuze(Soorten.LIJST[s], s === soort, kiesSoort(s)))] : []));
     const tonen = gevonden.filter(a => !soort || a.soort === soort)
-      .sort((a, b) => soorten.indexOf(a.soort) - soorten.indexOf(b.soort));
+      .sort((a, b) => (b.score || 0) - (a.score || 0) || soorten.indexOf(a.soort) - soorten.indexOf(b.soort));
 
     const regels = [];
     const winkel = data.winkels[gekozen];
@@ -168,8 +208,10 @@ const Aanbiedingen = (() => {
     const rijen = [];
     let vorige = '';
     for (const a of tonen.slice(0, aantal)) {
-      if (a.soort !== vorige) rijen.push(maak('li', 'zone', Soorten.LIJST[a.soort]));
-      vorige = a.soort;
+      // Bij zoeken staat bovenaan wat precies klopt.
+      const kop = zoek.length ? (a.score === 2 ? 'Gevonden' : 'Lijkt erop') : Soorten.LIJST[a.soort];
+      if (kop !== vorige) rijen.push(maak('li', 'zone', kop));
+      vorige = kop;
       rijen.push(kaart(a));
     }
     $('aanbod').replaceChildren(...rijen);
@@ -185,5 +227,5 @@ const Aanbiedingen = (() => {
   $('zoek').oninput = () => { aantal = PER_KEER; teken_(); };
   $('meer-aanbod').onclick = () => { aantal += PER_KEER; teken_(); };
 
-  return { open, haal, bijProduct, toonBij, past };
+  return { open, haal, bijProduct, toonBij, past, score };
 })();

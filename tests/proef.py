@@ -300,6 +300,22 @@ with sync_playwright() as p:
     klopt("standaard alle winkels, met kopjes per soort", a.locator("#winkelkeuze [aria-pressed=true]").inner_text() == "Alle winkels" and a.locator("#aanbod .zone").count() >= 2)
     soorten = a.evaluate("""() => [['Spa Reine water', ''], ['Heineken pils', ''], ['AH Pindakaas', ''], ['Appelbeignets', ''], ['IJsbergsla', 'F+V'], ['Robijn wasmiddel', '']].map(([naam, groep]) => Soorten.van({ naam, groep }))""")
     klopt("soorten kloppen", soorten == ["drinken", "alcohol", "voorraad", "brood", "groente", "huis"])
+    a.get_by_role("button", name="Bekijk AH Halfvolle melk").click()
+    klopt("een aanbieding opent in de app", "Geldig:" in a.inner_text("#aanbieding") and "€ 0,99" in a.inner_text("#aanbieding"))
+    a.click("#aanbieding-dicht")
+    breedte = lambda: a.locator(".aanbod").first.bounding_box()["width"]
+    maten = {}
+    for maat in ["middel", "groot", "enorm"]:
+        a.evaluate("m => zetAanbodmaat(m)", maat)
+        maten[maat] = breedte()
+    klopt("foto's in verschillende maten", maten["middel"] < maten["groot"] < maten["enorm"])
+    a.evaluate("zetAanbodmaat('groot')")
+    s = a.evaluate("""() => {
+      const z = (naam, t) => Aanbiedingen.score(naam, t.split(' '));
+      return [z('Spa Reine water', 'spa'), z('Spaanse camembert', 'spa'), z('Spa Reine water', 'spa water'), z('Spawater blauw', 'spa water'),
+              z('Lays Superchips', 'chips'), z('Gedroogde worst', 'chips'), z('Chipsmix', 'chips')];
+    }""")
+    klopt("zoeken is precies", s == [2, 0, 2, 2, 1, 0, 1])
     a.fill("#zoek", "melk")
     klopt("zoeken zegt bij welke winkel", "Gevonden bij: Albert Heijn (2)" in a.inner_text("#aanbod-stand"))
     a.fill("#zoek", "choco")
@@ -383,6 +399,8 @@ with sync_playwright() as p:
 
     print("Token en update")
     b.click("#instellingen-knop")
+    klopt("GitHub staat verstopt", not b.locator("#token").is_visible())
+    b.click("#geavanceerd summary")
     b.fill("#token", "verkeerd")
     b.click("#instellingen-form button[type=submit]")
     expect(b.locator("#instel-melding")).to_contain_text("Token werkt niet")
