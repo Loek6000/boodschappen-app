@@ -160,9 +160,11 @@ function teken() {
   const open = items.filter(i => !i.klaar);
   const klaar = items.filter(i => i.klaar);
   // Steeds een winkel tegelijk, want elke winkel is anders ingedeeld. '' is: nog geen winkel.
-  const winkels = [...new Set(items.map(i => i.winkel || ''))].sort((x, y) => (x === '') - (y === ''));
-  if (!winkels.includes(filter)) filter = winkels[0] ?? '';
-  $('filter').replaceChildren(...(winkels.some(Boolean) ? winkels : []).map(w => {
+  // Eerst de winkels waar iets van op de lijst staat, daarna de rest.
+  const gebruikt = [...new Set(items.map(i => i.winkel || ''))].sort((x, y) => (x === '') - (y === ''));
+  const winkels = [...new Set([...gebruikt, '', ...Object.keys(Winkels.LIJST)])];
+  if (!winkels.includes(filter)) filter = gebruikt[0] ?? '';
+  $('filter').replaceChildren(...winkels.map(w => {
     const k = knop('keuze', w ? undefined : 'Geen winkel', w ? Winkels.naam(w) : 'Geen winkel', () => toonWinkel(w));
     if (w) k.append(Winkels.embleem(w));
     k.setAttribute('aria-pressed', String(w === filter));
@@ -276,6 +278,8 @@ function toonPlek() {
 function toonAndereWinkel() {
   $('andere-vak').hidden = $('product-winkel').value !== 'anders';
 }
+$('product-winkel').replaceChildren(new Option('Geen winkel', ''),
+  ...Object.entries(Winkels.LIJST).map(([code, naam]) => new Option(naam, code)), new Option('Andere winkel…', 'anders'));
 function openProduct(item, veld) {
   gekozen = { ...item };
   gekozenEmoji = item.emoji || '';
