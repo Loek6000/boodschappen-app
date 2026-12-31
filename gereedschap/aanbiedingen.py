@@ -358,7 +358,7 @@ SAHAN_BEKEND = {}      # link -> (begin, eind) van de vorige keer, zodat die pag
 def sahan_looptijd(link):
     """(begin, eind) uit de gegevens van de productpagina. (None, None) bij een doorlopende actie."""
     van, tot = SAHAN_BEKEND.get(link, (None, None))
-    if tot and tot >= datetime.now(TIJDZONE).date().isoformat():
+    if tot and datetime.now(TIJDZONE).date().isoformat() <= tot < "2030":
         return van, tot
     try:
         paren = set(re.findall(r"startDate:new Date\((\d+)\),endDate:new Date\((\d+)\)", haal(link)))
