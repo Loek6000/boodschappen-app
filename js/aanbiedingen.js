@@ -112,7 +112,20 @@ const Aanbiedingen = (() => {
     } else if (a.normaal) inhoud.push(maak('p', '', 'Normale prijs vanaf ' + Winkels.euro(a.normaal) + ' per stuk'));
     if (rekenTekst(a)) inhoud.push(maak('p', 'rekensom', rekenTekst(a)));
     if (periode(a)) inhoud.push(maak('p', '', 'Geldig: ' + periode(a)));
-    for (const regel of a.uitleg || []) inhoud.push(maak('p', 'klein', regel));
+    // Bij een actie op een hele groep staan alle producten erbij: die lijst staat ingeklapt.
+    const isProduct = r => /: € \d/.test(r);
+    const producten = (a.uitleg || []).filter(isProduct);
+    const meer = (a.uitleg || []).map(r => r.match(/^En nog (\d+) producten/)).find(Boolean);
+    const lang = producten.length > 3;
+    const hoort = r => lang && (isProduct(r) || /^En nog \d+ producten/.test(r));
+    for (const regel of (a.uitleg || []).filter(r => !hoort(r))) inhoud.push(maak('p', 'klein', regel));
+    if (lang) {
+      const vak = maak('details');
+      vak.append(maak('summary', '', 'Welke producten doen mee? (' + (producten.length + Number(meer?.[1] || 0)) + ')'),
+        maak('p', 'klein', 'Dit zijn de gewone prijzen per stuk, zonder de actie. Staat er een pijl, dan is de tweede prijs de actieprijs.'),
+        ...(a.uitleg || []).filter(hoort).map(r => maak('p', 'klein', r)));
+      inhoud.push(vak);
+    }
     $('aanbieding-inhoud').replaceChildren(...inhoud);
     const link = a.link || data.winkels[a.winkel]?.folder;
     $('aanbieding-link').hidden = !link;
