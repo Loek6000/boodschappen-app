@@ -1,7 +1,7 @@
 // Winkels met een eigen embleem in de huiskleuren, en het rekenen met prijzen (in centen).
 const Winkels = (() => {
-  const LIJST = { ah: 'Albert Heijn', lidl: 'Lidl', jumbo: 'Jumbo', aldi: 'Aldi', plus: 'Plus', dirk: 'Dirk', vomar: 'Vomar' };
-  const KORT = { ah: 'AH', lidl: 'Lidl', jumbo: 'Jumbo', aldi: 'ALDI', plus: 'PLUS', dirk: 'Dirk', vomar: 'Vomar' };
+  const LIJST = { ah: 'Albert Heijn', lidl: 'Lidl', jumbo: 'Jumbo', aldi: 'Aldi', plus: 'Plus', dirk: 'Dirk', vomar: 'Vomar', sahan: 'Sahan' };
+  const KORT = { ah: 'AH', lidl: 'Lidl', jumbo: 'Jumbo', aldi: 'ALDI', plus: 'PLUS', dirk: 'Dirk', vomar: 'Vomar', sahan: 'Sahan' };
 
   // Een item.winkel is een sleutel uit LIJST, de naam van een andere winkel, of leeg.
   const bekend = w => Object.hasOwn(LIJST, w);

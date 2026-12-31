@@ -49,7 +49,7 @@ Open het adres in Chrome, tik op **⋮ → Toevoegen aan startscherm → Install
 - Zonder internet werkt alles door; het wordt later verstuurd.
 
 ## Aanbiedingen
-Het tabblad **🏷️ Aanbiedingen** toont Albert Heijn, Jumbo, Lidl, Dirk en Aldi. Van Vomar en Plus is er
+Het tabblad **🏷️ Aanbiedingen** toont Albert Heijn, Jumbo, Lidl, Dirk en Aldi. Van Vomar, Plus en Sahan is er
 alleen een knop naar de folder. Met **+** zet je een aanbieding op de lijst.
 
 Bovenaan het tabblad kies je **Boodschappen** of **Non-food**. Non-food is het gereedschap, keukenspul, kleding en
