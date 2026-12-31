@@ -78,10 +78,15 @@ const Aanbiedingen = (() => {
     const item = voegToe(a.naam.slice(0, 60));
     if (!item) return;
     const verandering = { winkel: a.winkel, klaar: false };
-    if (a.prijs != null) Object.assign(verandering, { normaal: a.oud ?? Winkels.prijs(item), prijs: a.prijs, actieTot: a.tot || '' });
+    if (a.prijs != null && !a.vanaf) Object.assign(verandering, { normaal: a.oud ?? Winkels.prijs(item), prijs: a.prijs, actieTot: a.tot || '' });
     wijzig(item.id, verandering);
     knopje.textContent = '✓';
   }
+
+  const rekenTekst = a => {
+    const r = Winkels.reken(a.actie, a.prijs == null ? a.normaal : null);
+    return r ? `${r.stuks} voor ${r.geschat ? 'vanaf ' : ''}${Winkels.euro(r.samen)} = ${Winkels.euro(r.perStuk)} per stuk` : '';
+  };
 
   let open_ = null;
   function toonDetail(a) {
@@ -96,10 +101,11 @@ const Aanbiedingen = (() => {
     if (a.actie) inhoud.push(maak('p', 'actie', a.actie));
     if (a.prijs != null) {
       const prijs = maak('p', 'bedragen');
-      prijs.append(maak('strong', '', Winkels.euro(a.prijs)));
+      prijs.append(a.vanaf ? 'vanaf ' : '', maak('strong', '', Winkels.euro(a.prijs)));
       if (a.oud) prijs.append(' in plaats van ', maak('s', '', Winkels.euro(a.oud)));
       inhoud.push(prijs);
-    }
+    } else if (a.normaal) inhoud.push(maak('p', '', 'Normale prijs vanaf ' + Winkels.euro(a.normaal) + ' per stuk'));
+    if (rekenTekst(a)) inhoud.push(maak('p', 'rekensom', rekenTekst(a)));
     inhoud.push(maak('p', '', 'Geldig: ' + periode(a)));
     for (const regel of a.uitleg || []) inhoud.push(maak('p', 'klein', regel));
     $('aanbieding-inhoud').replaceChildren(...inhoud);
@@ -133,10 +139,12 @@ const Aanbiedingen = (() => {
     const tekst = maak('div', 'tekst');
     if (a.prijs != null) {
       const prijs = maak('span', 'bedragen');
+      if (a.vanaf) prijs.append(maak('small', '', 'vanaf '));
       prijs.append(maak('strong', '', Winkels.euro(a.prijs)));
       if (a.oud) prijs.append(' ', maak('s', '', Winkels.euro(a.oud)));
       tekst.append(prijs);
-    }
+    } else if (rekenTekst(a)) tekst.append(maak('span', 'rekensom', rekenTekst(a)));
+    else if (a.normaal) tekst.append(maak('small', '', 'normaal ' + Winkels.euro(a.normaal)));
     tekst.append(maak('small', '', geldigheid(a)));
     const plus = knop('erbij', '+', 'Op de lijst: ' + a.naam, () => neemOver(a, plus));
     onder.append(tekst, plus);
@@ -161,6 +169,37 @@ const Aanbiedingen = (() => {
       if (z.length >= 5 && in_.some(w => w.includes(z))) return 1;           // "choco" vindt "melkchocolade"
       return z.length === 4 && in_.some(w => w.startsWith(z) || w.endsWith(z) || w.endsWith(z + 's')) ? 1 : 0;
     }));
+  }
+
+  // Het bovenste deel: aanbiedingen voor wat vaker op de lijst staat.
+  function vaakGekocht(alle) {
+    const rijen = [];
+    const getoond = new Set();
+    const met = [];
+    const kaarten = [];
+    for (const p of Vaak.producten()) {
+      const hier = alle.filter(a => past(p.naam, a.naam) && Vaak.getoond(p.slug, a) && !getoond.has(a.winkel + a.naam)).slice(0, 4);
+      if (!hier.length) continue;
+      met.push(p);
+      for (const a of hier) {
+        getoond.add(a.winkel + a.naam);
+        const li = kaart(a);
+        li.classList.add('vaak');
+        li.append(knop('niet', '✕ Hoort niet bij ' + p.naam, a.naam + ' niet meer bovenaan', () => { Vaak.nietDeze(p.slug, a); teken_(); }));
+        kaarten.push(li);
+      }
+    }
+    if (met.length) {
+      const chips = maak('li', 'vaak-namen');
+      chips.append(...met.map(p => knop('keuze', p.naam + ' ✕', p.naam + ' niet meer bovenaan', () => { Vaak.nietMeer(p.slug); teken_(); })));
+      rijen.push(maak('li', 'zone', '⭐ Wat jij vaak koopt'), chips, ...kaarten);
+    }
+    if (Vaak.verborgen().length) {
+      const li = maak('li', 'vaak-namen');
+      li.append(knop('stil', 'Weggehaalde terugzetten (' + Vaak.verborgen().length + ')', 'Weggehaalde terugzetten', () => { Vaak.herstel(); teken_(); }));
+      rijen.push(li);
+    }
+    return rijen;
   }
 
   // Alles van het tabblad opnieuw op het scherm.
@@ -205,7 +244,7 @@ const Aanbiedingen = (() => {
     $('folder').hidden = !folder;
     if (folder) $('folder').href = folder;
     $('zoek').hidden = !!FOLDERS[gekozen];
-    const rijen = [];
+    const rijen = !zoek.length && !soort && !FOLDERS[gekozen] ? vaakGekocht(alle) : [];
     let vorige = '';
     for (const a of tonen.slice(0, aantal)) {
       // Bij zoeken staat bovenaan wat precies klopt.

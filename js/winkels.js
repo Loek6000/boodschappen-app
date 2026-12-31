@@ -34,5 +34,21 @@ const Winkels = (() => {
     ? { ...t, zonder: t.zonder + 1 }
     : { ...t, centen: t.centen + prijs(i) * i.aantal }), { centen: 0, zonder: 0 });
 
-  return { LIJST, bekend, naam, embleem, leesPrijs, getal, euro, totaal, prijs, vandaag };
+  // Wat je betaalt bij "1+1 gratis", "2e halve prijs" of "3 voor 5.99". normaal is de prijs van een stuk.
+  function reken(actie, normaal) {
+    let stuks = 0, samen = null, m;
+    if ((m = /(\d+)\s*\+\s*(\d+)\s*gratis/i.exec(actie))) {
+      stuks = Number(m[1]) + Number(m[2]);
+      samen = normaal && Number(m[1]) * normaal;
+    } else if (/2e\s+(halve prijs|gratis)/i.test(actie)) {
+      stuks = 2;
+      samen = normaal && normaal * (/gratis/i.test(actie) ? 1 : 1.5);
+    } else if ((m = /(\d+)\s*voor\s*€?\s*(\d+[.,]\d\d)/i.exec(actie))) {
+      stuks = Number(m[1]);
+      samen = leesPrijs(m[2]);
+    }
+    return stuks && samen ? { stuks, samen: Math.round(samen), perStuk: Math.round(samen / stuks), geschat: !m || /gratis/i.test(actie) } : null;
+  }
+
+  return { LIJST, bekend, naam, embleem, leesPrijs, getal, euro, totaal, prijs, vandaag, reken };
 })();

@@ -163,3 +163,13 @@ dialog a.knop { flex-shrink: 0; }
 .maat-klein .geen-beeld { font-size: 40px; }
 .maat-klein .beeld .actie { font-size: 9px; padding: 2px; }
 .maat-klein .beeld .embleem { font-size: 9px; padding: 1px 4px; top: 2px; left: 2px; }
+
+/* Achter een open venster schuift de pagina niet mee. */
+html:has(dialog[open]) { overflow: hidden; }
+dialog { overscroll-behavior: contain; }
+.vaak-namen { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.aanbod.vaak { border-color: #ffd166; }
+.niet { min-height: 36px; padding: 4px; font-size: 12px; font-weight: 400; color: var(--zacht); background: none; }
+.maat-klein .niet { grid-column: 1 / -1; }
+.rekensom { color: var(--accent); font-weight: 700; font-size: 13px; }
+#aanbieding .rekensom { font-size: 18px; }

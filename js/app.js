@@ -65,7 +65,7 @@ function voegToe(naam) {
   if (!naam) return;
   const slug = Samenvoegen.slug(naam);
   const al = lijst.items.find(i => !i.verwijderd && Samenvoegen.slug(i.naam) === slug);
-  if (al) { wijzig(al.id, { aantal: al.klaar ? 1 : al.aantal + 1, klaar: false }); return al; }
+  if (al) { if (al.klaar) Vaak.noteer(al.naam); wijzig(al.id, { aantal: al.klaar ? 1 : al.aantal + 1, klaar: false }); return al; }
   const nu = Date.now();
   const id = nu.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   // Stond dit product er al eens op, dan komen prijs, winkel en plaatje mee.
@@ -74,6 +74,7 @@ function voegToe(naam) {
   const prijs = eerder ? Winkels.prijs(eerder) : null;
   const item = { id, naam, aantal: 1, klaar: false, verwijderd: false, toegevoegd: nu, updatedAt: nu, prijs, winkel, emoji, afdeling };
   lijst.items.push(item);
+  Vaak.noteer(naam, nu);
   bewaar();
   Aanbiedingen.haal();
   return item;
@@ -568,7 +569,8 @@ zetTegels(lees('tegels', 'groot'));
 zetAanbodmaat(lees('aanbodmaat', 'groot'));
 // aanbiedingen.js komt na dit bestand: pas tekenen als alles geladen is.
 addEventListener('DOMContentLoaded', () => {
-if (Prijzen.begin()) bewaar();
+const nieuwePrijzen = Prijzen.begin();
+if (Vaak.begin() || nieuwePrijzen) bewaar();
 teken();
 meldBijgewerkt();
 laadFotos().then(() => { teken(); ververs(); });

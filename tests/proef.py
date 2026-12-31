@@ -4,6 +4,7 @@ Gebruik: python tests/proef.py (vraagt Playwright en Edge). Er gaat niets naar h
 import base64
 import hashlib
 import json
+import re
 import struct
 import sys
 import threading
@@ -316,6 +317,20 @@ with sync_playwright() as p:
               z('Lays Superchips', 'chips'), z('Gedroogde worst', 'chips'), z('Chipsmix', 'chips')];
     }""")
     klopt("zoeken is precies", s == [2, 0, 2, 2, 1, 0, 1])
+    a.evaluate("Vaak.noteer('melk', 1); Vaak.noteer('melk', 2); bewaar(); Aanbiedingen.open()")
+    klopt("vaak gekocht staat bovenaan", "Wat jij vaak koopt" in a.locator("#aanbod .zone").first.inner_text() and a.locator(".aanbod.vaak").count() == 1)
+    a.get_by_role("button", name=re.compile("^melk niet meer bovenaan$", re.I)).click()
+    klopt("en is weg te halen", a.locator(".aanbod.vaak").count() == 0)
+    a.get_by_role("button", name="Weggehaalde terugzetten").click()
+    klopt("weer terug te zetten", a.locator(".aanbod.vaak").count() == 1)
+    a.locator(".aanbod.vaak .niet").click()
+    klopt("een verkeerde aanbieding gaat eruit", a.locator(".aanbod.vaak").count() == 0)
+    a.get_by_role("button", name="Bekijk AH Halfvolle melk").click()
+    klopt("de achterkant schuift niet mee", a.evaluate("getComputedStyle(document.documentElement).overflow") == "hidden")
+    a.click("#aanbieding-dicht")
+    r = a.evaluate("""() => [['1 + 1 GRATIS', 269], ['2e halve prijs', 200], ['3 VOOR 5.99', null], ['2+1 gratis', 100], ['25% korting', 100]]
+      .map(([t, n]) => { const u = Winkels.reken(t, n); return u ? [u.stuks, u.samen, u.perStuk] : null })""")
+    klopt("wat je betaalt bij 1+1 en 3 voor", r == [[2, 269, 135], [2, 300, 150], [3, 599, 200], [3, 200, 67], None])
     a.fill("#zoek", "melk")
     klopt("zoeken zegt bij welke winkel", "Gevonden bij: Albert Heijn (2)" in a.inner_text("#aanbod-stand"))
     a.fill("#zoek", "choco")

@@ -37,6 +37,8 @@ const Samenvoegen = (() => {
     };
     const routes = perSleutel('routes');
     const plekken = perSleutel('plekken');
+    const gekocht = perSleutel('gekocht');
+    const vaak = perSleutel('vaak');
     const opSleutel = (o, doe = v => v) => Object.fromEntries(Object.keys(o).sort().map(k => [k, doe(o[k])]));
     return {
       items: [...items.values()]
@@ -46,6 +48,8 @@ const Samenvoegen = (() => {
       prijzen: opSleutel(prijzen, p => ({ naam: p.naam, punten: opSleutel(p.punten) })),
       routes: opSleutel(routes),
       plekken: opSleutel(plekken),
+      gekocht: opSleutel(gekocht),
+      vaak: opSleutel(vaak),
     };
   }
 
