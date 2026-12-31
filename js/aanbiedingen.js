@@ -21,7 +21,7 @@ const Aanbiedingen = (() => {
   const tijdstip = t => new Date(t).toLocaleString('nl-NL', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const geldigheid = a => {
     const vanaf = a.van && a.van > Winkels.vandaag() ? 'vanaf ' + datum(a.van) + ' ' : '';
-    return vanaf + (a.tot ? 't/m ' + datum(a.tot) : vanaf ? '' : 'tot nader bericht');
+    return vanaf + (a.tot ? 't/m ' + datum(a.tot) : '');     // geen einddatum: niets zeggen
   };
   const loopt = a => !a.tot || a.tot >= Winkels.vandaag();
   // Drank met alcohol blijft overal buiten beeld.
@@ -39,7 +39,7 @@ const Aanbiedingen = (() => {
   const bijProduct = naam => WINKELS.flatMap(w => geldig(w).filter(a => past(naam, a.naam)).map(a => ({ ...a, winkel: w })));
 
   const periode = a => {
-    if (!a.tot) return a.van ? 'Vanaf ' + datum(a.van) + ', tot nader bericht' : 'Tot nader bericht';
+    if (!a.tot) return a.van ? 'Vanaf ' + datum(a.van) : '';
     return (a.van ? datum(a.van) + ' ' : '') + 't/m ' + datum(a.tot);
   };
   function toonBij(naam) {
@@ -50,7 +50,7 @@ const Aanbiedingen = (() => {
       tekst.append(maak('b', '', a.naam));
       if (a.actie) tekst.append(maak('span', 'actie', a.actie));
       if (a.prijs != null) tekst.append(maak('span', '', Winkels.euro(a.prijs)));
-      tekst.append(maak('small', '', periode(a)));
+      if (periode(a)) tekst.append(maak('small', '', periode(a)));
       li.append(Winkels.embleem(a.winkel), tekst);
       return li;
     }));
@@ -111,7 +111,7 @@ const Aanbiedingen = (() => {
       inhoud.push(prijs);
     } else if (a.normaal) inhoud.push(maak('p', '', 'Normale prijs vanaf ' + Winkels.euro(a.normaal) + ' per stuk'));
     if (rekenTekst(a)) inhoud.push(maak('p', 'rekensom', rekenTekst(a)));
-    inhoud.push(maak('p', '', 'Geldig: ' + periode(a)));
+    if (periode(a)) inhoud.push(maak('p', '', 'Geldig: ' + periode(a)));
     for (const regel of a.uitleg || []) inhoud.push(maak('p', 'klein', regel));
     $('aanbieding-inhoud').replaceChildren(...inhoud);
     const link = a.link || data.winkels[a.winkel]?.folder;
@@ -151,7 +151,7 @@ const Aanbiedingen = (() => {
       tekst.append(prijs);
     } else if (rekenTekst(a)) tekst.append(maak('span', 'rekensom', rekenTekst(a)));
     else if (a.normaal) tekst.append(maak('small', '', 'normaal ' + Winkels.euro(a.normaal)));
-    tekst.append(maak('small', '', geldigheid(a)));
+    if (geldigheid(a)) tekst.append(maak('small', '', geldigheid(a)));
     const plus = knop('erbij', '+', 'Op de lijst: ' + a.naam, () => neemOver(a, plus));
     onder.append(tekst, plus);
     li.append(onder);

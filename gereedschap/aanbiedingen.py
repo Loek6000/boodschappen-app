@@ -352,8 +352,22 @@ def sahan_bedrag(tekst):
     return int(gevonden[1]) * 100 + int(gevonden[2].replace("-", "0")) if gevonden else None
 
 
+def sahan_looptijd(link):
+    """(begin, eind) uit de gegevens van de productpagina. (None, None) bij een doorlopende actie."""
+    try:
+        paren = set(re.findall(r"startDate:new Date\((\d+)\),endDate:new Date\((\d+)\)", haal(link)))
+        time.sleep(0.2)
+    except Exception as e:
+        print(f"sahan: {link} zonder datum: {e}", file=sys.stderr)
+        return None, None
+    if len(paren) != 1:
+        return None, None
+    van, tot = (dag(int(ms) / 1000) for ms in paren.pop())
+    return (van, tot) if tot < "2040" else (None, None)      # 2049 betekent: geen einde
+
+
 def sahan():
-    """De actiepagina van Sahan zelf. Daar staan geen begin- en einddatums bij."""
+    """De actiepagina van Sahan zelf, met de looptijd van de productpagina's."""
     adres = "https://www.sahan.nl/acties"
     uit, gezien = [], set()
     for bladzij in range(1, 21):
@@ -370,9 +384,10 @@ def sahan():
             oud = re.search(r"(?s)<del[^>]*>(.*?)</del>", prijzen)
             beeld = re.search(r'<img[^>]*src="(https://www\.sahan\.nl/[^"]+)"', kaart)
             label = html.unescape(actie[1])
+            van, tot = sahan_looptijd("https://www.sahan.nl" + link[1])
             uit.append(aanbieding(html.unescape(re.sub(r"<!--.*?-->|<[^>]+>", "", naam[1])), "" if label == "Actie" else label,
                                   prijs=sahan_bedrag(re.sub(r"(?s)<del.*?</del>", "", prijzen)),
-                                  oud=oud and sahan_bedrag(oud[1]), plaatje=beeld and html.unescape(beeld[1]),
+                                  oud=oud and sahan_bedrag(oud[1]), van=van, tot=tot, plaatje=beeld and html.unescape(beeld[1]),
                                   link="https://www.sahan.nl" + link[1]))
         if not nieuw:
             break
