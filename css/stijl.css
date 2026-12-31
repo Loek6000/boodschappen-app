@@ -199,3 +199,6 @@ dialog { overscroll-behavior: contain; }
 [data-fotolicht=donker] .beeld { background: #808080; }
 [data-fotolicht=gedimd] #aanbieding-inhoud img { background: #b8b8b8; }
 [data-fotolicht=donker] #aanbieding-inhoud img { background: #808080; }
+.filters { position: absolute; width: 0; height: 0; }
+[data-fotolicht=weg] :is(.beeld img, #aanbieding-inhoud img) { filter: url(#zonderwit); }
+[data-fotolicht=weg] .beeld, [data-fotolicht=weg] #aanbieding-inhoud img { background: #3a424d; }

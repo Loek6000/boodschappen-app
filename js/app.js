@@ -579,7 +579,7 @@ addEventListener('storage', e => {
 $('voet').textContent = `versie ${CONFIG.versie} · ${CONFIG.bijgewerkt} · Loek K.`;
 zetTegels(lees('tegels', 'groot'));
 zetAanbodmaat(lees('aanbodmaat', 'groot'));
-zetFotolicht(lees('fotolicht', 'wit'));
+zetFotolicht(lees('fotolicht', 'weg'));
 // aanbiedingen.js komt na dit bestand: pas tekenen als alles geladen is.
 addEventListener('DOMContentLoaded', () => {
 const nieuwePrijzen = Prijzen.begin();

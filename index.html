@@ -9,7 +9,7 @@
 <title>Boodschappen</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconen/icoon-192.png">
-<link rel="stylesheet" href="css/stijl.css?v=2.8">
+<link rel="stylesheet" href="css/stijl.css?v=2.9">
 </head>
 <body>
 <header>
@@ -131,6 +131,7 @@
     <label>Witte achtergrond van de foto's
       <select id="fotolicht">
         <option value="wit">Wit (zoals de winkel)</option>
+        <option value="weg">Wit weghalen</option>
         <option value="gedimd">Gedimd</option>
         <option value="donker">Donker gedimd</option>
       </select>
@@ -180,6 +181,11 @@
   <button id="scan-dicht" type="button" class="stil">Sluiten</button>
 </dialog>
 
+<!-- Maakt (bijna) wit doorzichtig; wat al doorzichtig was blijft dat. -->
+<svg class="filters" aria-hidden="true"><filter id="zonderwit" color-interpolation-filters="sRGB">
+  <feColorMatrix type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  -10 -10 -10 30 -1"/>
+</filter></svg>
+
 <dialog id="aanbieding">
   <div id="aanbieding-inhoud"></div>
   <button id="aanbieding-erbij" type="button" class="hoofd">Op de lijst zetten</button>
@@ -200,17 +206,17 @@
   <button id="bijgewerkt-ok" type="button">Oké</button>
 </dialog>
 
-<script src="js/config.js?v=2.8"></script>
-<script src="js/samenvoegen.js?v=2.8"></script>
-<script src="js/emoji.js?v=2.8"></script>
-<script src="js/winkels.js?v=2.8"></script>
-<script src="js/afdelingen.js?v=2.8"></script>
-<script src="js/soorten.js?v=2.8"></script>
-<script src="js/vaak.js?v=2.8"></script>
-<script src="js/github.js?v=2.8"></script>
-<script src="js/app.js?v=2.8"></script>
-<script src="js/aanbiedingen.js?v=2.8"></script>
-<script src="js/scanner.js?v=2.8"></script>
-<script src="js/prijzen.js?v=2.8"></script>
+<script src="js/config.js?v=2.9"></script>
+<script src="js/samenvoegen.js?v=2.9"></script>
+<script src="js/emoji.js?v=2.9"></script>
+<script src="js/winkels.js?v=2.9"></script>
+<script src="js/afdelingen.js?v=2.9"></script>
+<script src="js/soorten.js?v=2.9"></script>
+<script src="js/vaak.js?v=2.9"></script>
+<script src="js/github.js?v=2.9"></script>
+<script src="js/app.js?v=2.9"></script>
+<script src="js/aanbiedingen.js?v=2.9"></script>
+<script src="js/scanner.js?v=2.9"></script>
+<script src="js/prijzen.js?v=2.9"></script>
 </body>
 </html>
