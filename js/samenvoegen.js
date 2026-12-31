@@ -18,11 +18,27 @@ const Samenvoegen = (() => {
     for (const bron of [een.fotos || {}, twee.fotos || {}]) {
       for (const [slug, foto] of Object.entries(bron)) fotos[slug] = fotos[slug] ? nieuwste(fotos[slug], foto) : foto;
     }
+    // Prijspunten: per product en per dag en winkel wint de nieuwste.
+    const prijzen = {};
+    for (const bron of [een.prijzen || {}, twee.prijzen || {}]) {
+      for (const [slug, product] of Object.entries(bron)) {
+        const uit = prijzen[slug] || (prijzen[slug] = { naam: product.naam, punten: {} });
+        if (product.naam > uit.naam) uit.naam = product.naam;
+        for (const [k, p] of Object.entries(product.punten)) uit.punten[k] = uit.punten[k] ? nieuwste(uit.punten[k], p) : p;
+      }
+    }
+    const routes = {};
+    for (const bron of [een.routes || {}, twee.routes || {}]) {
+      for (const [winkel, r] of Object.entries(bron)) routes[winkel] = routes[winkel] ? nieuwste(routes[winkel], r) : r;
+    }
+    const opSleutel = (o, doe = v => v) => Object.fromEntries(Object.keys(o).sort().map(k => [k, doe(o[k])]));
     return {
       items: [...items.values()]
         .filter(i => !(i.verwijderd && nu - i.updatedAt > BEWAAR))
         .sort((a, b) => a.toegevoegd - b.toegevoegd || (a.id < b.id ? -1 : 1)),
-      fotos: Object.fromEntries(Object.keys(fotos).sort().map(s => [s, fotos[s]])),
+      fotos: opSleutel(fotos),
+      prijzen: opSleutel(prijzen, p => ({ naam: p.naam, punten: opSleutel(p.punten) })),
+      routes: opSleutel(routes),
     };
   }
 

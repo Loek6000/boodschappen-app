@@ -70,11 +70,12 @@ function voegToe(naam) {
   const id = nu.toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   // Stond dit product er al eens op, dan komen prijs, winkel en plaatje mee.
   const eerder = lijst.items.filter(i => Samenvoegen.slug(i.naam) === slug).sort((a, b) => b.updatedAt - a.updatedAt)[0];
-  const { winkel = '', emoji = '' } = eerder || {};
+  const { winkel = '', emoji = '', afdeling = '' } = eerder || {};
   const prijs = eerder ? Winkels.prijs(eerder) : null;
-  const item = { id, naam, aantal: 1, klaar: false, verwijderd: false, toegevoegd: nu, updatedAt: nu, prijs, winkel, emoji };
+  const item = { id, naam, aantal: 1, klaar: false, verwijderd: false, toegevoegd: nu, updatedAt: nu, prijs, winkel, emoji, afdeling };
   lijst.items.push(item);
   bewaar();
+  Aanbiedingen.haal();
   return item;
 }
 
@@ -119,8 +120,14 @@ function tegel(item) {
     maak('output', '', item.aantal + '×'),
     knop('plus', '+', 'Meer', () => wijzig(item.id, { aantal: item.aantal + 1 })));
   li.append(vink, prijs);
-  if (!item.klaar && Aanbiedingen.bijProduct(item)) {
-    li.append(knop('actie-knop', '🏷️ Aanbieding', 'Aanbiedingen voor ' + item.naam, () => Aanbiedingen.open(item.naam, item.winkel)));
+  const reclame = item.klaar ? [] : Aanbiedingen.bijProduct(item.naam);
+  if (reclame.length) {
+    const nu = reclame.some(a => !a.van || a.van <= Winkels.vandaag());
+    const k = knop('actie-knop', nu ? '🏷️ In reclame' : '🏷️ Binnenkort', 'Reclame voor ' + item.naam, () => Aanbiedingen.toonBij(item.naam));
+    const rij = maak('span', 'winkelrij');
+    rij.append(...[...new Set(reclame.map(a => a.winkel))].map(Winkels.embleem));
+    k.append(rij);
+    li.append(k);
   }
   li.append(aantal, knop('meer', '✏️', 'Aanpassen: ' + item.naam, () => openProduct(item)));
   if (item.winkel) li.append(Winkels.embleem(item.winkel));
@@ -162,7 +169,14 @@ function teken() {
     return k;
   }));
   const zichtbaar = i => !filter || i.winkel === filter;
-  $('te-kopen').replaceChildren(...open.filter(zichtbaar).map(tegel));
+  // Te kopen staat op volgorde van de route, met een kopje per zone.
+  const tegels = [];
+  Afdelingen.route(lijst.routes, filter).forEach((code, nr) => {
+    const hier = open.filter(i => zichtbaar(i) && Afdelingen.van(i) === code);
+    if (hier.length) tegels.push(maak('li', 'zone', `Zone ${nr + 1} · ${Afdelingen.naam(code)}`), ...hier.map(tegel));
+  });
+  $('te-kopen').replaceChildren(...tegels);
+  $('route-knop').hidden = !open.length;
   $('klaar').replaceChildren(...klaar.filter(zichtbaar).map(tegel));
   $('klaar-vak').hidden = !klaar.filter(zichtbaar).length;
   // Wat al eens op de lijst stond, komt als suggestie bij het typen.
@@ -171,18 +185,45 @@ function teken() {
   $('eerder').replaceChildren(...[...eerder.values()].map(n => new Option(n)));
   $('leeg').hidden = !!items.length;
   tekenTotaal(open.filter(zichtbaar), klaar.filter(zichtbaar));
+  Prijzen.teken();
 }
 let filter = '';
 
 /* ---------- tabbladen en tegelgrootte ---------- */
 function toonTab(naam) {
-  const aanbod = naam === 'aanbiedingen';
-  $('lijst-blad').hidden = aanbod;
-  $('toevoegen').hidden = aanbod;
-  $('aanbod-blad').hidden = !aanbod;
-  $('tab-lijst').setAttribute('aria-selected', String(!aanbod));
-  $('tab-aanbiedingen').setAttribute('aria-selected', String(aanbod));
+  for (const [tab, blad] of [['lijst', 'lijst-blad'], ['aanbiedingen', 'aanbod-blad'], ['prijzen', 'prijs-blad']]) {
+    $(blad).hidden = naam !== tab;
+    $('tab-' + tab).setAttribute('aria-selected', String(naam === tab));
+  }
+  $('toevoegen').hidden = naam !== 'lijst';
   scrollTo(0, 0);
+}
+
+/* ---------- route door de winkel ---------- */
+function tekenRoute() {
+  const winkel = $('route-winkel').value;
+  const volgorde = Afdelingen.route(lijst.routes, winkel);
+  const schuif = (nr, stap) => {
+    [volgorde[nr], volgorde[nr + stap]] = [volgorde[nr + stap], volgorde[nr]];
+    lijst.routes = { ...lijst.routes, [winkel]: { volgorde, updatedAt: later(lijst.routes?.[winkel]?.updatedAt) } };
+    bewaar();
+    tekenRoute();
+  };
+  $('route-lijst').replaceChildren(...volgorde.map((code, nr) => {
+    const li = maak('li');
+    const omhoog = knop('', '↑', Afdelingen.naam(code) + ' eerder', () => schuif(nr, -1));
+    const omlaag = knop('', '↓', Afdelingen.naam(code) + ' later', () => schuif(nr, 1));
+    omhoog.disabled = !nr;
+    omlaag.disabled = nr === volgorde.length - 1;
+    li.append(maak('span', '', `${nr + 1}. ${Afdelingen.naam(code)}`), omhoog, omlaag);
+    return li;
+  }));
+}
+function openRoute() {
+  $('route-winkel').replaceChildren(new Option('Algemeen', ''), ...Object.entries(Winkels.LIJST).map(([k, v]) => new Option(v, k)));
+  $('route-winkel').value = Winkels.bekend(filter) ? filter : '';
+  tekenRoute();
+  $('route').showModal();
 }
 function zetTegels(maat) {
   zet('tegels', maat);
@@ -193,6 +234,7 @@ function zetTegels(maat) {
 /* ---------- product aanpassen ---------- */
 let gekozen = null;                             // het product zoals het was bij het openen
 let gekozenEmoji = '';
+let prijsGetypt = false;                        // ook dezelfde prijs opnieuw invullen telt
 function toonPlaatje() {
   const naam = $('product-naam').value.trim() || gekozen.naam;
   $('product-plaatje').replaceChildren(plaatje(naam, gekozenEmoji));
@@ -213,6 +255,9 @@ function openProduct(item, veld) {
   $('product-winkel').value = anders ? 'anders' : winkel;
   $('andere-winkel').value = anders ? winkel : '';
   $('product-melding').textContent = '';
+  $('product-afdeling').value = Afdelingen.van(item);
+  gekozen.afdeling = item.afdeling || '';
+  prijsGetypt = false;
   $('emoji-vak').hidden = true;
   toonAndereWinkel();
   toonPlaatje();
@@ -244,7 +289,10 @@ async function bewaarProduct() {
   if (Number.isNaN(prijs)) { $('product-melding').textContent = 'Vul de prijs in als 1,29.'; return false; }
   const keuze = $('product-winkel').value;
   const winkel = keuze === 'anders' ? $('andere-winkel').value.trim() : keuze;
-  const nieuw = { naam, prijs, winkel, emoji: gekozenEmoji };
+  // Afdeling alleen vastleggen als die zelf gekozen is.
+  const keus = $('product-afdeling').value;
+  const afdeling = keus === Afdelingen.van({ naam, emoji: gekozenEmoji }) && !gekozen.afdeling ? '' : keus;
+  const nieuw = { naam, prijs, winkel, emoji: gekozenEmoji, afdeling };
   const veranderd = Object.fromEntries(Object.entries(nieuw).filter(([k, v]) => v !== (gekozen[k] ?? (k === 'prijs' ? null : ''))));
 
   // Een eigen foto hoort bij de naam en verhuist dus mee.
@@ -255,6 +303,11 @@ async function bewaarProduct() {
     if (blob) await zetFoto(slug, blob);
   }
   if ('prijs' in veranderd) veranderd.actieTot = '';   // zelf ingevuld: geen actieprijs meer
+  if (slug !== oud) Prijzen.hernoem(gekozen.naam, naam);
+  // In de prijsgeschiedenis komt alleen wat zelf is ingevuld, geen actieprijs.
+  const zelf = prijsGetypt || 'prijs' in veranderd || ('winkel' in veranderd && !gekozen.actieTot);
+  if (prijs != null && zelf) Prijzen.noteer(naam, prijs, winkel);
+  prijsGetypt = false;
   Object.assign(gekozen, veranderd);
   if (Object.keys(veranderd).length) wijzig(gekozen.id, veranderd);
   else bewaar();
@@ -409,6 +462,12 @@ function openInstellingen() {
 $('instellingen-knop').onclick = openInstellingen;
 $('tab-lijst').onclick = () => toonTab('lijst');
 $('tab-aanbiedingen').onclick = () => Aanbiedingen.open();
+$('tab-prijzen').onclick = () => { toonTab('prijzen'); Prijzen.teken(); };
+$('route-knop').onclick = openRoute;
+$('route-winkel').onchange = tekenRoute;
+$('route-dicht').onclick = () => $('route').close();
+$('product-prijs').oninput = () => { prijsGetypt = true; };
+$('product-afdeling').replaceChildren(...Object.keys(Afdelingen.LIJST).map(c => new Option(Afdelingen.naam(c), c)));
 $('tegelmaat').onchange = () => zetTegels($('tegelmaat').value);
 $('status').onclick = () => (inlog.token ? sync() : openInstellingen());
 $('instellingen-dicht').onclick = () => $('instellingen').close();
@@ -454,6 +513,7 @@ $('voet').textContent = `versie ${CONFIG.versie} · ${CONFIG.bijgewerkt} · Loek
 zetTegels(lees('tegels', 'groot'));
 // aanbiedingen.js komt na dit bestand: pas tekenen als alles geladen is.
 addEventListener('DOMContentLoaded', () => {
+if (Prijzen.begin()) bewaar();
 teken();
 meldBijgewerkt();
 laadFotos().then(() => { teken(); ververs(); });

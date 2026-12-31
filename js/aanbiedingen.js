@@ -29,10 +29,28 @@ const Aanbiedingen = (() => {
     const in_ = woorden(naam);
     return woorden(product).every(w => in_.some(v => [w, w + 's', w + 'en'].includes(v) || (w.length >= 4 && v.endsWith(w))));
   }
-  function bijProduct(item) {
-    const winkels = data.winkels[item.winkel] ? [item.winkel] : WINKELS;
-    return winkels.some(w => geldig(w).some(a => a.van <= Winkels.vandaag() && past(item.naam, a.naam)));
+  // Alle winkels bij elkaar.
+  const bijProduct = naam => WINKELS.flatMap(w => geldig(w).filter(a => past(naam, a.naam)).map(a => ({ ...a, winkel: w })));
+
+  const periode = a => {
+    if (!a.tot) return a.van ? 'Vanaf ' + datum(a.van) + ', tot nader bericht' : 'Tot nader bericht';
+    return (a.van ? datum(a.van) + ' ' : '') + 't/m ' + datum(a.tot);
+  };
+  function toonBij(naam) {
+    $('reclame-naam').textContent = naam + ' in de reclame';
+    $('reclame-lijst').replaceChildren(...bijProduct(naam).slice(0, 40).map(a => {
+      const li = maak('li', 'reclame');
+      const tekst = maak('div', 'tekst');
+      tekst.append(maak('b', '', a.naam));
+      if (a.actie) tekst.append(maak('span', 'actie', a.actie));
+      if (a.prijs != null) tekst.append(maak('span', '', Winkels.euro(a.prijs)));
+      tekst.append(maak('small', '', periode(a)));
+      li.append(Winkels.embleem(a.winkel), tekst);
+      return li;
+    }));
+    $('reclame').showModal();
   }
+  $('reclame-dicht').onclick = () => $('reclame').close();
 
   async function haal(nu) {
     if (!inlog.token || !inlog.gebruiker) { melding = 'Stel eerst GitHub in (⚙️), dan komen de aanbiedingen hier.'; return teken_(); }
@@ -42,10 +60,10 @@ const Aanbiedingen = (() => {
       opgehaald = Date.now();
       melding = '';
       zet('aanbiedingen', data);
+      teken();
     } catch (e) {
       melding = e.status === 404 ? 'De aanbiedingen zijn nog niet opgehaald.' : foutTekst(e);
     }
-    teken();
     teken_();
   }
 
@@ -131,5 +149,5 @@ const Aanbiedingen = (() => {
   $('zoek').oninput = () => { aantal = PER_KEER; teken_(); };
   $('meer-aanbod').onclick = () => { aantal += PER_KEER; teken_(); };
 
-  return { open, haal, bijProduct, past };
+  return { open, haal, bijProduct, toonBij, past };
 })();

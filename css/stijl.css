@@ -101,3 +101,32 @@ body.klein-tegels .tegels { grid-template-columns: repeat(auto-fill, minmax(108p
 .aanbod s, .aanbod small { color: var(--zacht); font-size: 13px; }
 .erbij { width: 48px; flex: none; padding: 0; font-size: 26px; }
 #bijgewerkt-nieuw { padding-left: 20px; line-height: 1.6; }
+
+nav button { padding: 6px 4px; font-size: 14px; }
+.zone { grid-column: 1 / -1; color: var(--zacht); font-weight: 700; font-size: 14px; margin-top: 6px; }
+#route-knop { width: 100%; margin-bottom: 4px; min-height: 44px; }
+.winkelrij { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin-top: 3px; }
+.winkelrij .embleem { font-size: 10px; padding: 1px 4px; }
+#reclame-lijst, #route-lijst, #prijzen, .punten { list-style: none; flex-shrink: 0; }
+.reclame { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--rand); }
+.reclame > .embleem { flex: none; min-width: 52px; text-align: center; }
+.reclame .tekst { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+.reclame .actie { color: #ffd166; font-weight: 700; }
+.reclame small { color: var(--zacht); }
+#route-lijst li { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+#route-lijst span { flex: 1; }
+dialog #route-lijst button { width: 44px; min-height: 44px; padding: 0; flex: none; }
+button:disabled { opacity: .3; }
+#prijs-zoek { margin-bottom: 8px; }
+.prijskaart { background: var(--vlak); border: 1px solid var(--rand); border-radius: 16px; margin-bottom: 8px; padding: 4px 10px; }
+.prijskop { width: 100%; border: 0; background: none; padding: 6px 0; display: flex; justify-content: space-between; align-items: center; gap: 8px; text-align: left; }
+.prijskop .rechts { display: flex; flex-direction: column; align-items: flex-end; white-space: nowrap; }
+.duurder { color: var(--gevaar); }
+.goedkoper { color: var(--accent); }
+.grafiek { width: 100%; height: auto; margin: 6px 0; }
+.grafiek .lijn { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.grafiek .punt { fill: var(--tekst); }
+.grafiek .punt.laag { fill: var(--accent); }
+.grafiek text { fill: var(--zacht); font-size: 11px; }
+.punten li { display: grid; grid-template-columns: 1fr auto auto 40px; gap: 8px; align-items: center; border-top: 1px solid var(--rand); }
+.punten button { min-height: 40px; padding: 0; border: 0; }
