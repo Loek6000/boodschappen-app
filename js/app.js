@@ -219,6 +219,13 @@ function zetAanbodmaat(maat) {
   $('aanbodmaat').value = maat;
 }
 
+// Het wit zit in de foto's zelf; dimmen is de enige manier die elk product zichtbaar houdt.
+function zetFotolicht(licht) {
+  zet('fotolicht', licht);
+  document.body.dataset.fotolicht = licht;
+  $('fotolicht').value = licht;
+}
+
 /* ---------- route door de winkel ---------- */
 function tekenRoute() {
   const winkel = $('route-winkel').value;
@@ -527,6 +534,7 @@ $('product-prijs').oninput = () => { prijsGetypt = true; };
 $('product-afdeling').replaceChildren(...Object.keys(Afdelingen.LIJST).map(c => new Option(Afdelingen.naam(c), c)));
 $('tegelmaat').onchange = () => zetTegels($('tegelmaat').value);
 $('aanbodmaat').onchange = () => zetAanbodmaat($('aanbodmaat').value);
+$('fotolicht').onchange = () => zetFotolicht($('fotolicht').value);
 $('status').onclick = () => { if (inlog.token) return sync(); openInstellingen(); $('geavanceerd').open = true; };
 $('instellingen-dicht').onclick = () => $('instellingen').close();
 $('instellingen-form').onsubmit = async e => {
@@ -571,6 +579,7 @@ addEventListener('storage', e => {
 $('voet').textContent = `versie ${CONFIG.versie} · ${CONFIG.bijgewerkt} · Loek K.`;
 zetTegels(lees('tegels', 'groot'));
 zetAanbodmaat(lees('aanbodmaat', 'groot'));
+zetFotolicht(lees('fotolicht', 'wit'));
 // aanbiedingen.js komt na dit bestand: pas tekenen als alles geladen is.
 addEventListener('DOMContentLoaded', () => {
 const nieuwePrijzen = Prijzen.begin();

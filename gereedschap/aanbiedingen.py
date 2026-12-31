@@ -352,8 +352,14 @@ def sahan_bedrag(tekst):
     return int(gevonden[1]) * 100 + int(gevonden[2].replace("-", "0")) if gevonden else None
 
 
+SAHAN_BEKEND = {}      # link -> (begin, eind) van de vorige keer, zodat die pagina niet opnieuw hoeft
+
+
 def sahan_looptijd(link):
     """(begin, eind) uit de gegevens van de productpagina. (None, None) bij een doorlopende actie."""
+    van, tot = SAHAN_BEKEND.get(link, (None, None))
+    if tot and tot >= datetime.now(TIJDZONE).date().isoformat():
+        return van, tot
     try:
         paren = set(re.findall(r"startDate:new Date\((\d+)\),endDate:new Date\((\d+)\)", haal(link)))
         time.sleep(0.2)
@@ -417,6 +423,8 @@ def alles(vorige, nu=None):
         print(f"{code}: {len(uit['aanbiedingen'])} aanbiedingen")
         return uit
 
+    SAHAN_BEKEND.update({a["link"]: (a["van"], a["tot"]) for a in vorige.get("winkels", {}).get("sahan", {}).get("aanbiedingen", [])
+                         if a.get("tot")})
     winkels = {code: probeer(code, ophalen, vorige.get("winkels", {}).get(code, {})) for code, ophalen in WINKELS.items()}
     # Non-food staat apart, zodat het niet tussen de boodschappen komt.
     nonfood = probeer("nonfood", lidl_nonfood, vorige.get("nonfood", {}))

@@ -191,3 +191,11 @@ dialog { overscroll-behavior: contain; }
   #prijzen:not(:empty) { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 10px; align-items: start; }
   #rubriek .keuze { flex: 0 1 260px; }
 }
+
+/* Gedimde foto's: het vlak erachter krijgt precies dezelfde tint als het gedimde wit. */
+[data-fotolicht=gedimd] :is(.beeld img, #aanbieding-inhoud img) { filter: brightness(.72); }
+[data-fotolicht=gedimd] .beeld { background: #b8b8b8; }
+[data-fotolicht=donker] :is(.beeld img, #aanbieding-inhoud img) { filter: brightness(.5); }
+[data-fotolicht=donker] .beeld { background: #808080; }
+[data-fotolicht=gedimd] #aanbieding-inhoud img { background: #b8b8b8; }
+[data-fotolicht=donker] #aanbieding-inhoud img { background: #808080; }
