@@ -363,7 +363,7 @@ def sahan_looptijd(link):
     if len(paren) != 1:
         return None, None
     van, tot = (dag(int(ms) / 1000) for ms in paren.pop())
-    return (van, tot) if tot < "2040" else (None, None)      # 2049 betekent: geen einde
+    return (van, tot) if tot < "2030" else (None, None)      # 2030 of 2049 betekent: geen einde
 
 
 def sahan():
