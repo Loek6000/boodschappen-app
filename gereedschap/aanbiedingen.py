@@ -346,7 +346,41 @@ def aldi():
     return uit, adres
 
 
-WINKELS = {"ah": albert_heijn, "jumbo": jumbo, "lidl": lidl, "dirk": dirk, "aldi": aldi}
+def sahan_bedrag(tekst):
+    """"0,99" (met opmaak eromheen) als centen."""
+    gevonden = re.search(r"(\d+),(\d\d|-)", re.sub(r"<!--.*?-->|<[^>]+>|\s", "", tekst))
+    return int(gevonden[1]) * 100 + int(gevonden[2].replace("-", "0")) if gevonden else None
+
+
+def sahan():
+    """De actiepagina van Sahan zelf. Daar staan geen begin- en einddatums bij."""
+    adres = "https://www.sahan.nl/acties"
+    uit, gezien = [], set()
+    for bladzij in range(1, 21):
+        nieuw = 0
+        for kaart in re.findall(r"(?s)<article\b.*?</article>", haal(f"{adres}?page={bladzij}")):
+            naam = re.search(r"(?s)<h3[^>]*>(.*?)</h3>", kaart)
+            link = re.search(r'href="(/p/[^"]+)"', kaart)
+            actie = re.search(r'<div[^>]*title="([^"]+)"[^>]*><span', kaart)
+            if not (naam and link and actie) or link[1] in gezien:
+                continue
+            gezien.add(link[1])
+            nieuw += 1
+            prijzen = kaart[naam.end():].split("<button")[0]
+            oud = re.search(r"(?s)<del[^>]*>(.*?)</del>", prijzen)
+            beeld = re.search(r'<img[^>]*src="(https://www\.sahan\.nl/[^"]+)"', kaart)
+            label = html.unescape(actie[1])
+            uit.append(aanbieding(html.unescape(re.sub(r"<!--.*?-->|<[^>]+>", "", naam[1])), "" if label == "Actie" else label,
+                                  prijs=sahan_bedrag(re.sub(r"(?s)<del.*?</del>", "", prijzen)),
+                                  oud=oud and sahan_bedrag(oud[1]), plaatje=beeld and html.unescape(beeld[1]),
+                                  link="https://www.sahan.nl" + link[1]))
+        if not nieuw:
+            break
+        time.sleep(0.3)
+    return uit, "https://sahan.nl/folder"
+
+
+WINKELS = {"ah": albert_heijn, "jumbo": jumbo, "lidl": lidl, "dirk": dirk, "aldi": aldi, "sahan": sahan}
 
 
 def alles(vorige, nu=None):

@@ -5,7 +5,6 @@ const Aanbiedingen = (() => {
   // Deze winkels zetten hun prijzen alleen in een folder: daar is een knop naartoe.
   const FOLDERS = {
     vomar: 'https://www.vomar.nl/acties',
-    sahan: 'https://sahan.nl/folder',
     plus: 'https://www.plus.nl/aanbiedingen',
   };
   const PER_KEER = 60;
@@ -284,7 +283,7 @@ const Aanbiedingen = (() => {
         const per = WINKELS.map(w => [w, gevonden.filter(a => a.winkel === w).length]).filter(([, n]) => n);
         regels.push(per.length ? 'Gevonden bij: ' + per.map(([w, n]) => `${Winkels.naam(w)} (${n})`).join(', ')
           : 'Bij geen winkel in de aanbieding.');
-        regels.push('Vomar, Plus en Sahan kan ik niet doorzoeken: kijk daar in de folder.');
+        regels.push('Vomar en Plus kan ik niet doorzoeken: kijk daar in de folder.');
       } else if (zoek.length && !gevonden.length) regels.push('Niet in de aanbieding bij deze winkel.');
     }
     $('aanbod-stand').replaceChildren(...regels.map(r => maak('p', 'klein', r)));
