@@ -403,6 +403,47 @@ with sync_playwright() as p:
     a.click("#instellingen-dicht")
     klopt("kleine tegels", a.locator(".tegel").first.bounding_box()["width"] < 130)
 
+    print("Scanner")
+    context, e = apparaat()
+    for lijstje in ("openbeautyfacts", "openproductsfacts"):
+        context.route(f"https://world.{lijstje}.org/**", lambda route: route.fulfill(
+            status=200 if "/8720" in route.request.url else 404, headers={"Access-Control-Allow-Origin": "*"},
+            content_type="application/json", body=json.dumps({"product": {"product_name": "Babydoekjes"}})))
+    context.route("https://world.openfoodfacts.org/**", lambda route: route.fulfill(
+        status=200 if "/871" in route.request.url else 404, headers={"Access-Control-Allow-Origin": "*"},
+        content_type="application/json", body=json.dumps({"product": {"product_name_nl": "Volle yoghurt", "brands": "AH"}})))
+    e.evaluate("""() => {
+      window.code = '8718906000001';
+      window.BarcodeDetector = class { async detect() { return [{ rawValue: window.code }]; } };
+      navigator.mediaDevices.getUserMedia = async () => {
+        const doek = document.createElement('canvas'); doek.getContext('2d').fillRect(0, 0, 10, 10); return doek.captureStream(5);
+      };
+      HTMLMediaElement.prototype.play = async () => {};
+    }""")
+    e.click("#scan-knop")
+    expect(e.locator("#scan-naam")).to_have_value("AH Volle yoghurt")
+    e.fill("#scan-prijs", "1,09")
+    e.click("#scan-form button")
+    expect(e.locator("#scan-melding")).to_contain_text("staat op de lijst")
+    klopt("gescand product staat op de lijst met prijs",
+          e.evaluate("(() => { const i = lijst.items.find(i => i.naam === 'AH Volle yoghurt' && !i.verwijderd); return i && Winkels.prijs(i) })()") == 109)
+    klopt("de prijs komt in de geschiedenis", e.evaluate("Prijzen.punten('ah-volle-yoghurt').length") == 1)
+    e.evaluate("window.code = '1234567890128'")
+    e.click("#scan-nog")
+    expect(e.locator("#scan-melding")).to_contain_text("Onbekend product")
+    e.fill("#scan-naam", "Eigen koekjes")
+    e.click("#scan-form button")
+    e.click("#scan-nog")
+    expect(e.locator("#scan-naam")).to_have_value("Eigen koekjes")
+    klopt("een onbekende code wordt onthouden", True)
+    e.evaluate("window.code = '8720000000001'")
+    e.click("#scan-nog")
+    expect(e.locator("#scan-naam")).to_have_value("Babydoekjes")
+    klopt("verzorging komt uit de zusterlijst", True)
+    e.click("#scan-dicht")
+    sync(e)
+    klopt("codes gaan mee naar GitHub", github.lijst()["codes"]["1234567890128"]["naam"] == "Eigen koekjes")
+
     zonder = browser.new_context(service_workers="block")
     zonder.route("https://raw.githubusercontent.com/**", aanbiedingen)
     gast = zonder.new_page()

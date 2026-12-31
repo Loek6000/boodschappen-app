@@ -44,6 +44,7 @@ Open het adres in Chrome, tik op **⋮ → Toevoegen aan startscherm → Install
 - Is een product ergens in de reclame, dan zie je dat op de tegel. Tik erop voor de winkels en datums.
 - Het tabblad **📈 Prijzen** toont per product hoe jouw ingevulde prijzen veranderen. Actieprijzen tellen niet mee.
 - Bij ⚙️ kies je grote of kleine tegels.
+- **📷** scant een streepjescode (Android, Chrome). De naam komt uit Open Food Facts en zijn zusterlijsten; onbekende typ je één keer.
 - Bekende producten krijgen vanzelf een plaatje. De rest toont de eerste letter.
 - Zonder internet werkt alles door; het wordt later verstuurd.
 

@@ -173,3 +173,6 @@ dialog { overscroll-behavior: contain; }
 .maat-klein .niet { grid-column: 1 / -1; }
 .rekensom { color: var(--accent); font-weight: 700; font-size: 13px; }
 #aanbieding .rekensom { font-size: 18px; }
+#toevoegen #scan-knop { font-size: 24px; background: var(--vlak); border-color: var(--rand); }
+#scan-beeld { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: #000; flex-shrink: 0; }
+#scan-uit label { display: block; }

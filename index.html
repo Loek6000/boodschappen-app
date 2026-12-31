@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com; img-src 'self' blob: data: https://static.ah.nl https://www.jumbo.com https://www.lidl.nl https://web-fileserver.dirk.nl https://prd.an-pcm.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://world.openfoodfacts.org https://world.openbeautyfacts.org https://world.openproductsfacts.org; img-src 'self' blob: data: https://static.ah.nl https://www.jumbo.com https://www.lidl.nl https://web-fileserver.dirk.nl https://prd.an-pcm.com">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#121417">
 <title>Boodschappen</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="iconen/icoon-192.png">
-<link rel="stylesheet" href="css/stijl.css?v=2.0">
+<link rel="stylesheet" href="css/stijl.css?v=2.1">
 </head>
 <body>
 <header>
@@ -64,6 +64,7 @@
 <form id="toevoegen" autocomplete="off">
   <input id="naam" type="text" placeholder="Wat heb je nodig?" maxlength="60" enterkeyhint="done" aria-label="Product" list="eerder">
   <datalist id="eerder"></datalist>
+  <button id="scan-knop" type="button" aria-label="Streepjescode scannen">📷</button>
   <button type="submit" aria-label="Toevoegen">+</button>
 </form>
 
@@ -160,6 +161,25 @@
   </form>
 </dialog>
 
+<dialog id="scanner">
+  <h2>Scannen</h2>
+  <video id="scan-beeld" playsinline muted></video>
+  <p id="scan-melding" role="status"></p>
+  <div id="scan-uit" hidden>
+    <form id="scan-form" autocomplete="off" novalidate>
+      <label>Product
+        <input id="scan-naam" type="text" maxlength="60">
+      </label>
+      <label>Prijs per stuk (€, mag leeg)
+        <input id="scan-prijs" type="text" inputmode="decimal" maxlength="10">
+      </label>
+      <button type="submit" class="hoofd">Op de lijst zetten</button>
+    </form>
+  </div>
+  <button id="scan-nog" type="button" class="stil">Opnieuw scannen</button>
+  <button id="scan-dicht" type="button" class="stil">Sluiten</button>
+</dialog>
+
 <dialog id="aanbieding">
   <div id="aanbieding-inhoud"></div>
   <button id="aanbieding-erbij" type="button" class="hoofd">Op de lijst zetten</button>
@@ -180,16 +200,17 @@
   <button id="bijgewerkt-ok" type="button">Oké</button>
 </dialog>
 
-<script src="js/config.js?v=2.0"></script>
-<script src="js/samenvoegen.js?v=2.0"></script>
-<script src="js/emoji.js?v=2.0"></script>
-<script src="js/winkels.js?v=2.0"></script>
-<script src="js/afdelingen.js?v=2.0"></script>
-<script src="js/soorten.js?v=2.0"></script>
-<script src="js/vaak.js?v=2.0"></script>
-<script src="js/github.js?v=2.0"></script>
-<script src="js/app.js?v=2.0"></script>
-<script src="js/aanbiedingen.js?v=2.0"></script>
-<script src="js/prijzen.js?v=2.0"></script>
+<script src="js/config.js?v=2.1"></script>
+<script src="js/samenvoegen.js?v=2.1"></script>
+<script src="js/emoji.js?v=2.1"></script>
+<script src="js/winkels.js?v=2.1"></script>
+<script src="js/afdelingen.js?v=2.1"></script>
+<script src="js/soorten.js?v=2.1"></script>
+<script src="js/vaak.js?v=2.1"></script>
+<script src="js/github.js?v=2.1"></script>
+<script src="js/app.js?v=2.1"></script>
+<script src="js/aanbiedingen.js?v=2.1"></script>
+<script src="js/scanner.js?v=2.1"></script>
+<script src="js/prijzen.js?v=2.1"></script>
 </body>
 </html>
