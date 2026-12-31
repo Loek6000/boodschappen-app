@@ -10,8 +10,10 @@ const Aanbiedingen = (() => {
   const PER_KEER = 60;
   let data = lees('aanbiedingen', { winkels: {} });
   let opgehaald = 0;
+  let nonfood = false;                           // de aparte rubriek van Lidl
   let gekozen = '';                              // '' is: alle winkels
   let soort = '';
+  let groep = '';                                // soort binnen de non-food
   let aantal = PER_KEER;
   let melding = '';
 
@@ -21,7 +23,9 @@ const Aanbiedingen = (() => {
     const vanaf = a.van && a.van > Winkels.vandaag() ? 'vanaf ' + datum(a.van) + ' ' : '';
     return vanaf + (a.tot ? 't/m ' + datum(a.tot) : vanaf ? '' : 'tot nader bericht');
   };
-  const geldig = winkel => (data.winkels[winkel]?.aanbiedingen || []).filter(a => !a.tot || a.tot >= Winkels.vandaag());
+  const loopt = a => !a.tot || a.tot >= Winkels.vandaag();
+  const geldig = winkel => (data.winkels[winkel]?.aanbiedingen || []).filter(loopt);
+  const langeDatum = d => new Date(d + 'T12:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
 
   // Hoort een aanbieding bij een product op de lijst? Elk woord van het product moet er als woord
   // in staan, ook als einde van een samenstelling: "brood" past bij "volkorenbrood", "melk" niet bij "melkchocolade".
@@ -127,6 +131,7 @@ const Aanbiedingen = (() => {
     if (a.plaatje) {
       const img = maak('img');
       img.alt = '';
+      img.loading = 'lazy';
       img.src = groot(a.plaatje);
       // Bestaat de grote versie niet, dan de gewone.
       img.onerror = () => { if (img.src !== a.plaatje) img.src = a.plaatje; else img.style.visibility = 'hidden'; };
@@ -202,8 +207,51 @@ const Aanbiedingen = (() => {
     return rijen;
   }
 
+  // Non-food: alleen Lidl, met bovenaan wat er nu ligt en daaronder per dag wat eraan komt.
+  function tekenNonfood() {
+    const bron = data.nonfood || {};
+    const alle = (bron.aanbiedingen || []).filter(loopt).map(a => ({ ...a, winkel: 'lidl' }));
+    const zoek = $('zoek').value.trim() ? woorden($('zoek').value) : [];
+    const gevonden = zoek.length ? alle.filter(a => score(a.naam, zoek)) : alle;
+    const soorten = [...new Set(gevonden.map(a => a.groep).filter(Boolean))].sort();
+    if (groep && !soorten.includes(groep)) groep = '';
+    const kies = g => () => { groep = g; aantal = PER_KEER; teken_(); };
+    $('soortkeuze').replaceChildren(...(soorten.length > 1 ? [keuze('Alles', !groep, kies('')),
+      ...soorten.map(g => keuze(g, g === groep, kies(g)))] : []));
+    const nu = Winkels.vandaag();
+    const dag = a => a.van && a.van > nu ? a.van : '';
+    const tonen = gevonden.filter(a => !groep || a.groep === groep).sort((a, b) => dag(a).localeCompare(dag(b)));
+
+    const regels = melding ? [melding] : [];
+    if (bron.bijgewerkt) regels.push('Lidl, in de winkel · bijgewerkt op ' + tijdstip(bron.bijgewerkt) + ' · ' + tonen.length + ' artikelen');
+    else if (!melding) regels.push('De non-food is nog niet opgehaald.');
+    if (bron.fout) regels.push('⚠️ Ophalen lukte de laatste keer niet; dit zijn oudere gegevens.');
+    if (zoek.length && !gevonden.length) regels.push('Niet gevonden bij de non-food.');
+    $('aanbod-stand').replaceChildren(...regels.map(r => maak('p', 'klein', r)));
+    $('folder').hidden = !bron.folder;
+    if (bron.folder) $('folder').href = bron.folder;
+
+    const rijen = [];
+    let vorige = null;
+    for (const a of tonen.slice(0, aantal)) {
+      if (dag(a) !== vorige) rijen.push(maak('li', 'zone', dag(a) ? 'Vanaf ' + langeDatum(a.van) : 'Nu in de winkel'));
+      vorige = dag(a);
+      rijen.push(kaart(a));
+    }
+    $('aanbod').replaceChildren(...rijen);
+    $('meer-aanbod').hidden = tonen.length <= aantal;
+  }
+
   // Alles van het tabblad opnieuw op het scherm.
   function teken_() {
+    const rubriek = aan => () => { nonfood = aan; aantal = PER_KEER; $('zoek').value = ''; teken_(); };
+    $('rubriek').replaceChildren(keuze('🛒 Boodschappen', !nonfood, rubriek(false)), keuze('🔨 Non-food', nonfood, rubriek(true)));
+    $('winkelkeuze').hidden = nonfood;
+    $('zoek').placeholder = nonfood ? 'Zoek in de non-food' : 'Zoek in de aanbiedingen';
+    if (nonfood) {
+      $('zoek').hidden = false;
+      return tekenNonfood();
+    }
     const kies = w => () => { gekozen = w; aantal = PER_KEER; teken_(); };
     $('winkelkeuze').replaceChildren(keuze('Alle winkels', !gekozen, kies('')),
       ...WINKELS.map(w => keuze(Winkels.naam(w), w === gekozen, kies(w), Winkels.embleem(w))));

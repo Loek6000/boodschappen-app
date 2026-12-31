@@ -2,7 +2,6 @@
 * { box-sizing: border-box; margin: 0; padding: 0; }
 [hidden] { display: none !important; }
 body { font-family: system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--tekst); padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
-header, main, #toevoegen { max-width: 900px; margin: 0 auto; }
 header { display: flex; justify-content: space-between; align-items: center; padding: calc(12px + env(safe-area-inset-top)) 14px 8px; }
 h1 { font-size: 24px; }
 h2 { font-size: 20px; }
@@ -71,13 +70,15 @@ dialog form > * { flex-shrink: 0; }
 #emoji-vak button { padding: 0; font-size: 26px; min-height: 48px; }
 
 a.knop { display: block; text-decoration: none; color: inherit; border: 1px solid var(--rand); line-height: 30px; }
-nav { max-width: 900px; margin: 0 auto 10px; padding: 0 12px; display: flex; gap: 8px; }
+nav { margin: 0 0 10px; padding: 0 12px; display: flex; gap: 8px; }
 nav button { flex: 1; min-height: 46px; color: var(--zacht); }
 nav button[aria-selected=true] { color: var(--tekst); border-color: var(--accent); }
 .keuzes { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 10px; }
 .keuzes:empty { display: none; }
 .keuze { min-height: 44px; padding: 4px 8px; flex: none; display: flex; align-items: center; }
 .keuze[aria-pressed=true] { border: 2px solid var(--accent); }
+#rubriek .keuze { flex: 1; justify-content: center; font-weight: 700; }
+#winkelkeuze[hidden] { display: none; }
 .actie-knop { min-height: 34px; margin: 0 8px 6px; padding: 2px; font-size: 14px; color: #ffd166; border-color: #ffd166; background: none; }
 body.klein-tegels .tegels { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 6px; }
 .klein-tegels .plaatje { max-width: 68px; font-size: 38px; border-radius: 10px; }
@@ -176,3 +177,16 @@ dialog { overscroll-behavior: contain; }
 #toevoegen #scan-knop { font-size: 24px; background: var(--vlak); border-color: var(--rand); }
 #scan-beeld { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 14px; background: #000; flex-shrink: 0; }
 #scan-uit label { display: block; }
+
+/* Telefoon is de basis; hieronder wat een tablet en een pc anders doen. Alles gebruikt de volle breedte. */
+@media (min-width: 700px) {
+  header, nav { padding-left: 24px; padding-right: 24px; }
+  main { padding: 0 24px; }
+  #toevoegen { padding-left: 24px; padding-right: 24px; }
+  .tegels { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  #aanbod { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+  #aanbod.maat-klein { grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  #aanbod.maat-enorm { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  #prijzen:not(:empty) { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 0 10px; align-items: start; }
+  #rubriek .keuze { flex: 0 1 260px; }
+}

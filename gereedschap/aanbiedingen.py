@@ -240,6 +240,70 @@ def lidl():
     return uit, adres
 
 
+def lidl_dag(tekst, rond):
+    """"07/01" uit een label als JJJJ-MM-DD: het jaar dat het dichtst bij de folder ligt."""
+    d, m = map(int, tekst.split("/"))
+    basis = datetime.fromisoformat(rond).date()
+    return min((basis.replace(year=basis.year + j, month=m, day=d) for j in (-1, 0, 1)),
+               key=lambda x: abs((x - basis).days)).isoformat()
+
+
+def lidl_product(link):
+    """(begin, eind, prijs, oude prijs) van de productpagina; None als het alleen online te koop is."""
+    pagina = nuxt(haal(link))
+    winkel = prijs = None
+    gezien, wachtrij = set(), [pagina]
+    while wachtrij and not (winkel and prijs):
+        o = wachtrij.pop(0)
+        if id(o) in gezien:
+            continue
+        gezien.add(id(o))
+        if isinstance(o, dict):
+            if not prijs and o.get("price") and "currencyCode" in o:
+                prijs = o
+            for b in o.get("badges") or []:
+                tekst = isinstance(b, dict) and b.get("text") or ""
+                gevonden = re.match(r"Ook in de winkel\D*(\d\d/\d\d)\s*-\s*(\d\d/\d\d)", tekst)
+                winkel = winkel or (gevonden and gevonden.groups())
+            wachtrij.extend(o.values())
+        elif isinstance(o, list):
+            wachtrij.extend(o)
+    if not winkel:
+        return None
+    prijs = prijs or {}
+    return (*winkel, centen(prijs.get("price")), centen((prijs.get("discount") or {}).get("deletedPrice")))
+
+
+def lidl_nonfood():
+    """Gereedschap, keuken, kleding en dergelijke uit de non-food folders, alleen wat in de winkel ligt."""
+    adres = "https://www.lidl.nl/c/service-contact-folders/s10008124"
+    folders = sorted(set(re.findall(r"/l/folders/(hah-wk\d+-nf-\d{4})", haal(adres))))
+    uit, gezien = [], set()
+    for naam in folders:
+        folder = json.loads(haal("https://endpoints.leaflets.schwarz/v4/flyer?region_id=0&region_code=0"
+                                 f"&flyer_identifier={naam}"))["flyer"]
+        producten = folder.get("products") or {}
+        for p in producten.values() if isinstance(producten, dict) else producten:
+            link = p.get("url")
+            if not link or link in gezien:
+                continue
+            gezien.add(link)
+            try:
+                gegevens = lidl_product(link)
+                time.sleep(0.2)
+                if not gegevens:
+                    continue
+                van, tot, prijs, oud = gegevens
+                soorten = (p.get("wonCategoryPrimary") or "").split("/")
+                uit.append(aanbieding(p["title"], prijs=prijs or centen(p.get("price")), oud=oud,
+                                      van=lidl_dag(van, folder["offerStartDate"]), tot=lidl_dag(tot, folder["offerStartDate"]),
+                                      plaatje=p.get("image"), groep=soorten[1] if len(soorten) > 1 else "",
+                                      uitleg=[p.get("description")], link=link))
+            except Exception as e:
+                print(f"nonfood: {link} overgeslagen: {e}", file=sys.stderr)
+    return uit, adres
+
+
 def dirk():
     adres = "https://www.dirk.nl/aanbiedingen"
     groepen = nuxt(haal(adres))["data"]["offers-currentOffers"]
@@ -289,21 +353,25 @@ def alles(vorige, nu=None):
     nu = nu or datetime.now(TIJDZONE)
     vandaag = nu.date().isoformat()
     stempel = nu.isoformat(timespec="seconds")
-    winkels = {}
-    for code, ophalen in WINKELS.items():
-        oud = vorige.get("winkels", {}).get(code, {})
+
+    def probeer(code, ophalen, oud):
         try:
             rijen, folder = ophalen()
             # Verlopen en dubbele aanbiedingen eruit.
             uniek = {(a["naam"], a["actie"], a["prijs"]): a for a in rijen if not a["tot"] or a["tot"] >= vandaag}
             if not uniek:
                 raise ValueError("geen aanbiedingen gevonden")
-            winkels[code] = {"bijgewerkt": stempel, "fout": None, "folder": folder, "aanbiedingen": list(uniek.values())}
+            uit = {"bijgewerkt": stempel, "fout": None, "folder": folder, "aanbiedingen": list(uniek.values())}
         except Exception as e:
             print(f"{code}: MISLUKT {type(e).__name__}: {e}", file=sys.stderr)
-            winkels[code] = {**oud, "fout": f"{type(e).__name__}: {e}"[:200], "aanbiedingen": oud.get("aanbiedingen", [])}
-        print(f"{code}: {len(winkels[code]['aanbiedingen'])} aanbiedingen")
-    return {"gecontroleerd": stempel, "winkels": winkels}
+            uit = {**oud, "fout": f"{type(e).__name__}: {e}"[:200], "aanbiedingen": oud.get("aanbiedingen", [])}
+        print(f"{code}: {len(uit['aanbiedingen'])} aanbiedingen")
+        return uit
+
+    winkels = {code: probeer(code, ophalen, vorige.get("winkels", {}).get(code, {})) for code, ophalen in WINKELS.items()}
+    # Non-food staat apart, zodat het niet tussen de boodschappen komt.
+    nonfood = probeer("nonfood", lidl_nonfood, vorige.get("nonfood", {}))
+    return {"gecontroleerd": stempel, "winkels": winkels, "nonfood": nonfood}
 
 
 if __name__ == "__main__":

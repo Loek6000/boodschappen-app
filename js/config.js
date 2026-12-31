@@ -1,9 +1,10 @@
 const CONFIG = {
   repo: 'boodschappen-data',
-  versie: '2.1',                                        // ophogen met gereedschap/versie.py
+  versie: '2.2',                                        // ophogen met gereedschap/versie.py
   nieuw: [                                              // staat in de melding na het bijwerken
-    'Scan een streepjescode met de knop 📷 onderaan',
+    'Lidl non-food (gereedschap en meer) onder Aanbiedingen → Non-food',
+    'Op tablet en pc gebruikt de app nu de volle breedte',
   ],
   aanbiedingen: 'https://raw.githubusercontent.com/Loek6000/boodschappen-app/gegevens/aanbiedingen.json',
-  bijgewerkt: '31 december 2026 om 14:55',
+  bijgewerkt: '31 december 2026 om 17:14',
 };
