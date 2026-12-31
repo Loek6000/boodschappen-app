@@ -115,6 +115,12 @@ with sync_playwright() as p:
     def sync(pagina):
         pagina.evaluate("async () => { clearTimeout(bewaar.klok); if (bezig) await bezig; await sync(); }")
 
+    def winkel(pagina, code):
+        pagina.evaluate("w => toonWinkel(w)", code)
+
+    def toon(pagina, naam):
+        pagina.evaluate("n => toonWinkel(lijst.items.find(i => !i.verwijderd && i.naam === n).winkel || '')", naam)
+
     def voeg(pagina, naam):
         pagina.fill("#naam", naam)
         pagina.press("#naam", "Enter")
@@ -227,6 +233,7 @@ with sync_playwright() as p:
           == '["129","200","50","null","NaN","NaN"]')
 
     def pas_aan(pagina, naam, nieuw=None, prijs=None, winkel=None, andere=None):
+        toon(pagina, naam)
         pagina.get_by_role("button", name="Aanpassen: " + naam).click()
         if nieuw:
             pagina.fill("#product-naam", nieuw)
@@ -245,14 +252,17 @@ with sync_playwright() as p:
     klopt("totaal is prijs keer aantal", a.inner_text("#totaal-bedrag") == "€ 6,07")
     klopt("totaal per winkel", a.locator("#per-winkel li").count() == 3)
     klopt("zonder prijs wordt gemeld", "1 product nog zonder prijs" in a.inner_text("#totaal-bij"))
+    toon(a, "Halfvolle melk")
     klopt("de foto verhuist mee met de nieuwe naam", a.locator(".tegel", has_text="Halfvolle melk").locator("img").count() == 1)
     sync(a)
     sync(b)
+    toon(b, "Halfvolle melk")
     melk = b.locator(".tegel", has_text="Halfvolle melk")
     expect(melk.locator("img")).to_have_count(1)
     klopt("het andere apparaat ziet naam, prijs en winkel",
           melk.locator(".prijs").inner_text() == "€ 1,19" and melk.locator(":scope > .embleem").inner_text() == "AH")
 
+    toon(a, "Appels")
     a.get_by_role("button", name="Aanpassen: Appels").click()
     a.click("#emoji-knop")
     a.get_by_role("button", name="Plaatje 🍐").click()
@@ -292,6 +302,7 @@ with sync_playwright() as p:
     a.fill("#zoek", "")
     a.get_by_role("button", name="Op de lijst: AH Halfvolle melk").click()
     a.click("#tab-lijst")
+    toon(a, "AH Halfvolle melk")
     nieuw = a.locator(".tegel", has_text="AH Halfvolle melk")
     klopt("op de lijst met actieprijs en winkel", nieuw.locator(".prijs").inner_text() == "€ 0,99" and nieuw.locator(":scope > .embleem").inner_text() == "AH")
     klopt("na de actie telt de gewone prijs weer",
@@ -303,13 +314,15 @@ with sync_playwright() as p:
     print("Route en prijsverloop")
     klopt("actieprijs komt niet in de geschiedenis", a.evaluate("Prijzen.punten('ah-halfvolle-melk').length") == 0)
     zones = a.locator("#te-kopen .zone").all_inner_texts()
-    klopt("de lijst staat per zone", len(zones) >= 2 and zones[0].startswith("Zone 1"))
+    klopt("de lijst staat per zone", len(zones) >= 1 and all(z.startswith("Zone ") for z in zones))
     a.click("#route-knop")
+    klopt("geen 'Algemeen' meer", "Algemeen" not in a.locator("#route-winkel option").all_inner_texts())
+    a.select_option("#route-winkel", "ah")
     a.get_by_role("button", name="Zuivel en koelkast eerder").click()
     a.get_by_role("button", name="Zuivel en koelkast eerder").click()
     a.get_by_role("button", name="Zuivel en koelkast eerder").click()
     a.click("#route-dicht")
-    klopt("de route is aan te passen", "Zone 1 · Zuivel" in a.locator("#te-kopen .zone").first.inner_text())
+    klopt("de route is per winkel aan te passen", "Zone 1 · Zuivel" in a.locator("#te-kopen .zone").first.inner_text())
     a.evaluate("""() => { lijst.prijzen.chocolade = { naam: 'Chocolade', punten: { '2026-06-01|ah': { datum: '2026-06-01', prijs: 78, winkel: 'ah', updatedAt: 1, weg: false } } }; bewaar(); }""")
     voeg(a, "Chocolade")
     a.get_by_role("button", name="Prijs van Chocolade").click()
@@ -324,7 +337,7 @@ with sync_playwright() as p:
     sync(a)
     sync(b)
     klopt("prijzen en route op het andere apparaat",
-          b.evaluate("[Prijzen.punten('chocolade').length, Afdelingen.route(lijst.routes, '')[0]]") == [2, "zuivel"])
+          b.evaluate("[Prijzen.punten('chocolade').length, Afdelingen.route(lijst.routes, 'ah')[0]]") == [2, "zuivel"])
     a.locator(".punten button").first.click()
     sync(a)
     sync(b)
@@ -332,9 +345,11 @@ with sync_playwright() as p:
     a.click("#tab-lijst")
     a.screenshot(path=ROOT / "werk" / "zones.png")
 
-    a.get_by_role("button", name="Lidl", exact=True).click()
-    klopt("filteren op winkel", a.locator("#te-kopen .tegel > .embleem").all_inner_texts() == ["Lidl"])
-    a.get_by_role("button", name="Alles", exact=True).click()
+    winkel(a, "lidl")
+    klopt("alleen de gekozen winkel", set(a.locator("#te-kopen .tegel > .embleem").all_inner_texts()) == {"Lidl"})
+    klopt("geen 'Alles' meer", a.get_by_role("button", name="Alles").count() == 0)
+    voeg(a, "Yoghurt")
+    klopt("nieuw product krijgt de open winkel", a.locator(".tegel", has_text="Yoghurt").locator(":scope > .embleem").inner_text() == "Lidl")
     a.click("#instellingen-knop")
     a.select_option("#tegelmaat", "klein")
     a.click("#instellingen-dicht")

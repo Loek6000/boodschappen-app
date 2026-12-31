@@ -38,7 +38,7 @@ Open het adres in Chrome, tik op **⋮ → Toevoegen aan startscherm → Install
 - **−** en **+** veranderen het aantal.
 - **✏️** op een product: naam, prijs, winkel en plaatje aanpassen (eigen foto of een vast plaatje).
   Een foto hoort bij de productnaam, dus de volgende keer staat hij er meteen.
-- Bovenaan staat het totaal, per winkel. Met de winkelknoppen toon je alleen die winkel.
+- Bovenaan staat het totaal, per winkel. Met de winkelknoppen kies je van welke winkel je de lijst ziet.
 - De lijst staat per zone, op volgorde van je looproute. Met **🧭 Route door de winkel** pas je die per winkel aan.
 - Is een product ergens in de reclame, dan zie je dat op de tegel. Tik erop voor de winkels en datums.
 - Het tabblad **📈 Prijzen** toont per product hoe jouw ingevulde prijzen veranderen. Actieprijzen tellen niet mee.

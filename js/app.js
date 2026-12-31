@@ -158,17 +158,16 @@ function teken() {
   const items = lijst.items.filter(i => !i.verwijderd);
   const open = items.filter(i => !i.klaar);
   const klaar = items.filter(i => i.klaar);
-  // Filter op winkel: alleen te zien als er iets te kiezen valt.
-  const winkels = [...new Set(items.map(i => i.winkel).filter(Boolean))];
-  if (filter && !winkels.includes(filter)) filter = '';
-  const keuzes = winkels.length ? ['', ...winkels] : [];
-  $('filter').replaceChildren(...keuzes.map(w => {
-    const k = knop('keuze', w ? undefined : 'Alles', w ? Winkels.naam(w) : 'Alles', () => { filter = w; teken(); });
+  // Steeds een winkel tegelijk, want elke winkel is anders ingedeeld. '' is: nog geen winkel.
+  const winkels = [...new Set(items.map(i => i.winkel || ''))].sort((x, y) => (x === '') - (y === ''));
+  if (!winkels.includes(filter)) filter = winkels[0] ?? '';
+  $('filter').replaceChildren(...(winkels.some(Boolean) ? winkels : []).map(w => {
+    const k = knop('keuze', w ? undefined : 'Geen winkel', w ? Winkels.naam(w) : 'Geen winkel', () => toonWinkel(w));
     if (w) k.append(Winkels.embleem(w));
     k.setAttribute('aria-pressed', String(w === filter));
     return k;
   }));
-  const zichtbaar = i => !filter || i.winkel === filter;
+  const zichtbaar = i => (i.winkel || '') === filter;
   // Te kopen staat op volgorde van de route, met een kopje per zone.
   const tegels = [];
   Afdelingen.route(lijst.routes, filter).forEach((code, nr) => {
@@ -184,10 +183,15 @@ function teken() {
   const eerder = new Map(lijst.items.filter(i => !op.has(Samenvoegen.slug(i.naam))).map(i => [Samenvoegen.slug(i.naam), i.naam]));
   $('eerder').replaceChildren(...[...eerder.values()].map(n => new Option(n)));
   $('leeg').hidden = !!items.length;
-  tekenTotaal(open.filter(zichtbaar), klaar.filter(zichtbaar));
+  tekenTotaal(open, klaar);
   Prijzen.teken();
 }
-let filter = '';
+let filter = lees('winkel', '');
+function toonWinkel(w) {
+  filter = w;
+  zet('winkel', w);
+  teken();
+}
 
 /* ---------- tabbladen en tegelgrootte ---------- */
 function toonTab(naam) {
@@ -220,8 +224,12 @@ function tekenRoute() {
   }));
 }
 function openRoute() {
-  $('route-winkel').replaceChildren(new Option('Algemeen', ''), ...Object.entries(Winkels.LIJST).map(([k, v]) => new Option(v, k)));
-  $('route-winkel').value = Winkels.bekend(filter) ? filter : '';
+  // Ook zelf ingevulde winkels krijgen een eigen route.
+  const eigen = [...new Set(lijst.items.filter(i => !i.verwijderd && i.winkel && !Winkels.bekend(i.winkel)).map(i => i.winkel))];
+  const keuzes = [...Object.keys(Winkels.LIJST), ...eigen];
+  $('route-winkel').replaceChildren(...keuzes.map(w => new Option(Winkels.naam(w), w)));
+  const opLijst = lijst.items.find(i => !i.verwijderd && !i.klaar && i.winkel)?.winkel;
+  $('route-winkel').value = [filter, opLijst, 'ah'].find(w => keuzes.includes(w));
   tekenRoute();
   $('route').showModal();
 }
@@ -409,7 +417,10 @@ function meldBijgewerkt() {
 /* ---------- knoppen ---------- */
 $('toevoegen').onsubmit = e => {
   e.preventDefault();
-  voegToe($('naam').value);
+  // Wat je toevoegt hoort bij de winkel die openstaat; had het al een andere, dan gaat die open.
+  const item = voegToe($('naam').value);
+  if (item && !item.winkel && filter) wijzig(item.id, { winkel: filter });
+  else if (item) toonWinkel(item.winkel || '');
   $('naam').value = '';
   $('naam').focus();
 };
