@@ -29,5 +29,11 @@ const Afdelingen = (() => {
   }
   const naam = code => LIJST[code][0];
 
-  return { LIJST, van, route, naam };
+  // De winkel van ingang (1) tot kassa (8). Een zelf gekozen plek gaat voor de zone van de afdeling.
+  const PLEKKEN = ['bij de ingang', 'vooraan', 'begin', 'voor de helft', 'na de helft', 'richting het einde', 'achteraan', 'bij de kassa'];
+  const sleutel = (winkel, product) => winkel + '|' + Samenvoegen.slug(product);
+  const eigenPlek = (plekken, winkel, product) => plekken?.[sleutel(winkel, product)]?.plek || 0;
+  const vanzelf = (nr, aantal) => Math.ceil((nr + 1) * PLEKKEN.length / aantal);
+
+  return { LIJST, van, route, naam, PLEKKEN, sleutel, eigenPlek, vanzelf };
 })();

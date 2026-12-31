@@ -27,10 +27,16 @@ const Samenvoegen = (() => {
         for (const [k, p] of Object.entries(product.punten)) uit.punten[k] = uit.punten[k] ? nieuwste(uit.punten[k], p) : p;
       }
     }
-    const routes = {};
-    for (const bron of [een.routes || {}, twee.routes || {}]) {
-      for (const [winkel, r] of Object.entries(bron)) routes[winkel] = routes[winkel] ? nieuwste(routes[winkel], r) : r;
-    }
+    // Routes per winkel, en de plek van een product per winkel.
+    const perSleutel = veld => {
+      const uit = {};
+      for (const bron of [een[veld] || {}, twee[veld] || {}]) {
+        for (const [k, v] of Object.entries(bron)) uit[k] = uit[k] ? nieuwste(uit[k], v) : v;
+      }
+      return uit;
+    };
+    const routes = perSleutel('routes');
+    const plekken = perSleutel('plekken');
     const opSleutel = (o, doe = v => v) => Object.fromEntries(Object.keys(o).sort().map(k => [k, doe(o[k])]));
     return {
       items: [...items.values()]
@@ -39,6 +45,7 @@ const Samenvoegen = (() => {
       fotos: opSleutel(fotos),
       prijzen: opSleutel(prijzen, p => ({ naam: p.naam, punten: opSleutel(p.punten) })),
       routes: opSleutel(routes),
+      plekken: opSleutel(plekken),
     };
   }
 

@@ -170,10 +170,17 @@ function teken() {
   const zichtbaar = i => (i.winkel || '') === filter;
   // Te kopen staat op volgorde van de route, met een kopje per zone.
   const tegels = [];
-  Afdelingen.route(lijst.routes, filter).forEach((code, nr) => {
-    const hier = open.filter(i => zichtbaar(i) && Afdelingen.van(i) === code);
-    if (hier.length) tegels.push(maak('li', 'zone', `Zone ${nr + 1} · ${Afdelingen.naam(code)}`), ...hier.map(tegel));
-  });
+  const route = Afdelingen.route(lijst.routes, filter);
+  const opRoute = open.filter(zichtbaar).map(item => {
+    const nr = route.indexOf(Afdelingen.van(item));
+    return { item, nr, plek: Afdelingen.eigenPlek(lijst.plekken, filter, item.naam) || Afdelingen.vanzelf(nr, route.length) };
+  }).sort((a, b) => a.plek - b.plek || a.nr - b.nr);
+  let vorige = 0;
+  for (const { item, plek } of opRoute) {
+    if (plek !== vorige) tegels.push(maak('li', 'zone', `${plek} van 8 · ${Afdelingen.PLEKKEN[plek - 1]}`));
+    tegels.push(tegel(item));
+    vorige = plek;
+  }
   $('te-kopen').replaceChildren(...tegels);
   $('route-knop').hidden = !open.length;
   $('klaar').replaceChildren(...klaar.filter(zichtbaar).map(tegel));
@@ -243,11 +250,21 @@ function zetTegels(maat) {
 let gekozen = null;                             // het product zoals het was bij het openen
 let gekozenEmoji = '';
 let prijsGetypt = false;                        // ook dezelfde prijs opnieuw invullen telt
+let plekGekozen = false;
 function toonPlaatje() {
   const naam = $('product-naam').value.trim() || gekozen.naam;
   $('product-plaatje').replaceChildren(plaatje(naam, gekozenEmoji));
   const foto = lijst.fotos[Samenvoegen.slug(gekozen.naam)];
   $('foto-weg').hidden = !gekozenEmoji && (!foto || foto.weg);
+}
+// De plek hoort bij een product in een bepaalde winkel.
+const dialoogWinkel = () => ($('product-winkel').value === 'anders' ? $('andere-winkel').value.trim() : $('product-winkel').value);
+function toonPlek() {
+  const winkel = dialoogWinkel();
+  const route = Afdelingen.route(lijst.routes, winkel);
+  const auto = Afdelingen.vanzelf(route.indexOf($('product-afdeling').value), route.length);
+  if (!plekGekozen) $('product-plek').value = Afdelingen.eigenPlek(lijst.plekken, winkel, gekozen.naam);
+  $('product-plek').options[0].text = `Vanzelf (nu ${auto}: ${Afdelingen.PLEKKEN[auto - 1]})`;
 }
 function toonAndereWinkel() {
   $('andere-vak').hidden = $('product-winkel').value !== 'anders';
@@ -264,10 +281,12 @@ function openProduct(item, veld) {
   $('andere-winkel').value = anders ? winkel : '';
   $('product-melding').textContent = '';
   $('product-afdeling').value = Afdelingen.van(item);
+  plekGekozen = false;
   gekozen.afdeling = item.afdeling || '';
   prijsGetypt = false;
   $('emoji-vak').hidden = true;
   toonAndereWinkel();
+  toonPlek();
   toonPlaatje();
   $('product').showModal();
   if (veld) $(veld).select();
@@ -312,6 +331,17 @@ async function bewaarProduct() {
   }
   if ('prijs' in veranderd) veranderd.actieTot = '';   // zelf ingevuld: geen actieprijs meer
   if (slug !== oud) Prijzen.hernoem(gekozen.naam, naam);
+  const zetPlek = (w, plek) => {
+    const k = Afdelingen.sleutel(w, naam);
+    lijst.plekken = { ...lijst.plekken, [k]: { plek, updatedAt: later(lijst.plekken?.[k]?.updatedAt) } };
+  };
+  const plek = Number($('product-plek').value);
+  if (plekGekozen) zetPlek(winkel, plek);
+  else if (slug !== oud) {
+    const oude = Afdelingen.eigenPlek(lijst.plekken, winkel, gekozen.naam);
+    if (oude) zetPlek(winkel, oude);
+  }
+  plekGekozen = false;
   // In de prijsgeschiedenis komt alleen wat zelf is ingevuld, geen actieprijs.
   const zelf = prijsGetypt || 'prijs' in veranderd || ('winkel' in veranderd && !gekozen.actieTot);
   if (prijs != null && zelf) Prijzen.noteer(naam, prijs, winkel);
@@ -434,7 +464,11 @@ $('product-form').onsubmit = async e => {
 };
 $('verwijder').onclick = () => { wijzig(gekozen.id, { verwijderd: true }); $('product').close(); };
 $('product-dicht').onclick = () => $('product').close();
-$('product-winkel').onchange = toonAndereWinkel;
+$('product-winkel').onchange = () => { toonAndereWinkel(); toonPlek(); };
+$('andere-winkel').onchange = toonPlek;
+$('product-afdeling').onchange = toonPlek;
+$('product-plek').onchange = () => { plekGekozen = true; };
+$('product-plek').replaceChildren(new Option('Vanzelf', 0), ...Afdelingen.PLEKKEN.map((t, i) => new Option(`${i + 1}: ${t}`, i + 1)));
 $('foto-kies').onchange = async () => {
   const bestand = $('foto-kies').files[0];
   $('foto-kies').value = '';
