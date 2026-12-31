@@ -24,7 +24,8 @@ const Aanbiedingen = (() => {
     return vanaf + (a.tot ? 't/m ' + datum(a.tot) : vanaf ? '' : 'tot nader bericht');
   };
   const loopt = a => !a.tot || a.tot >= Winkels.vandaag();
-  const geldig = winkel => (data.winkels[winkel]?.aanbiedingen || []).filter(loopt);
+  // Drank met alcohol blijft overal buiten beeld.
+  const geldig = winkel => (data.winkels[winkel]?.aanbiedingen || []).filter(a => loopt(a) && Soorten.van(a) !== 'alcohol');
   const langeDatum = d => new Date(d + 'T12:00').toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' });
 
   // Hoort een aanbieding bij een product op de lijst? Elk woord van het product moet er als woord

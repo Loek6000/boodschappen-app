@@ -50,7 +50,7 @@ Open het adres in Chrome, tik op **⋮ → Toevoegen aan startscherm → Install
 
 ## Aanbiedingen
 Het tabblad **🏷️ Aanbiedingen** toont Albert Heijn, Jumbo, Lidl, Dirk, Aldi en Sahan (de actiepagina van sahan.nl, zonder einddatums). Van Vomar en Plus is er
-alleen een knop naar de folder. Met **+** zet je een aanbieding op de lijst.
+alleen een knop naar de folder. Met **+** zet je een aanbieding op de lijst. Drank met alcohol laat de app niet zien.
 
 Bovenaan het tabblad kies je **Boodschappen** of **Non-food**. Non-food is het gereedschap, keukenspul, kleding en
 dergelijke uit de non-foodfolder van Lidl, alleen wat ook in de winkel ligt, gesorteerd op de dag dat het ingaat.

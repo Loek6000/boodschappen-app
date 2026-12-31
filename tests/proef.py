@@ -291,14 +291,15 @@ with sync_playwright() as p:
     github.bestanden["aanbiedingen.json"] = json.dumps({"winkels": {"ah": {
         "bijgewerkt": "2030-01-02T06:00:00+01:00", "fout": None, "folder": "https://www.ah.nl/bonus",
         "aanbiedingen": [aanbod("AH Halfvolle melk", 99, 119, morgen), aanbod("Melkchocolade", 150, 200, morgen),
-                         aanbod("Verlopen kaas", 100, 200, gisteren)]}},
+                         aanbod("Verlopen kaas", 100, 200, gisteren),
+                         aanbod("Jupiler krat", 1000, 1500, morgen)]}},
         "nonfood": {"bijgewerkt": "2030-01-02T06:00:00+01:00", "fout": None, "folder": "https://www.lidl.nl/", "aanbiedingen": [
             {**aanbod("Accuboormachine", 3999, 4499, "2099-01-09"), "van": "2099-01-03", "groep": "Bouwmarkt & tuin"},
             {**aanbod("Airfryer", 3999, 4799, morgen), "groep": "Keuken & Huishouden"}]}}).encode()
     a.click("#tab-aanbiedingen")
     a.evaluate("Aanbiedingen.haal(true)")
     expect(a.locator(".aanbod")).to_have_count(2)
-    klopt("verlopen aanbiedingen staan er niet bij", True)
+    klopt("verlopen aanbiedingen en alcohol staan er niet bij", a.locator(".aanbod", has_text="Jupiler").count() == 0)
     klopt("bijgewerkt en geldigheid staan erbij", "Bijgewerkt op 2 januari" in a.inner_text("#aanbod-stand") and "t/m" in a.locator(".aanbod small").first.inner_text())
     klopt("melk past niet bij melkchocolade", a.evaluate("[Aanbiedingen.past('melk', 'AH Halfvolle melk'), Aanbiedingen.past('melk', 'Melkchocolade')]") == [True, False])
     klopt("standaard alle winkels, met kopjes per soort", a.locator("#winkelkeuze [aria-pressed=true]").inner_text() == "Alle winkels" and a.locator("#aanbod .zone").count() >= 2)

@@ -6,9 +6,21 @@ const Soorten = (() => {
     maaltijd: '🥗 Maaltijden en salades', voorraad: '🥫 Voorraadkast', drinken: '🥤 Fris, sap, koffie', alcohol: '🍺 Bier en wijn',
     snoep: '🍫 Snoep, koek, chips', diepvries: '❄️ Diepvries', huis: '🧴 Huis en verzorging', overig: '🏷️ Overig',
   };
-  const ALCOHOL = /\b(bier|bieren|pils|tripel|wijn|wijnen|wine|prosecco|champagne|cava|chardonnay|merlot|sauvignon|pinot|whisky|vodka|rum|gin|likeur|heineken|amstel|grolsch|kordaat|pilsener|sprizz|aperitivo|cr[eé]mant|brut|merlot|bordeaux|rioja|port)\b|hertog jan/;
+  // Drank met alcohol, op naam of merk: niet elke winkel heeft een aparte indeling voor bier en wijn.
+  const ALCOHOL = new RegExp('(?<![a-zà-ÿ])(' + [
+    'bier', 'bieren', 'pils', 'pilsener', 'tripel', 'radler', 'weizen', 'witbier', 'cider', 'seltzers?',
+    'wijn', 'wijnen', 'wine', 'prosecco', 'champagne', 'cava', 'cr[eé]mant', 'frizzante', 'sangria', 'asti',
+    'chardonnay', 'merlot', 'sauvignon', 'pinot', 'primitivo', 'tempranillo', 'verdejo', 'riesling', 'moscato', 'shiraz', 'syrah', 'malbec',
+    'grenache', 'zinfandel', 'chablis', 'bordeaux', 'rioja', 'port',
+    'whisky', 'whiskey', 'vodka', 'wodka', 'rum', 'gin', 'jenever', 'vieux', 'cognac', 'likeur', 'limoncello', 'aperitivo', 'aperol', 'sprizz', 'brut',
+    'mixdrink', 'premix', 'martini', 'campari', 'baileys', 'bacard[ií]', 'smirnoff', 'absolut', 'captain morgan', 'jack daniels', 'j[aä]germeister',
+    'heineken', 'amstel', 'grolsch', 'kordaat', 'hertog jan', 'jupiler', 'bavaria', 'desperados', 'affligem', 'leffe', 'duvel', 'karmeliet',
+    'liefmans', 'la chouffe', 'corona', 'warsteiner', 'gulpener', 'dommelsch', 'birra moretti', 'texels', 'sch[uü]ltenbr[aä]u', 'st[eë]lz', 'gallo family', 'doornbosch', 'muchas manos',
+  ].join('|') + ')(?![a-zà-ÿ])');
+  const ZONDER = /alcoholvrij|(?<![\d.,])0[.,]0(?!\d)/;        // alcoholvrij mag blijven staan
+  const DRANKGROEP = /(?<![a-z])(bier|wijn)/;
   const GROEP = [
-    [/bier|wijn/, 'alcohol'], [/drogist|care|huishoud|gezondheid|uiterlijk|baby|huisdier|tafelen|non ?food|kind &/, 'huis'],
+    [/drogist|care|huishoud|gezondheid|uiterlijk|baby|huisdier|tafelen|non ?food|kind &/, 'huis'],
     [/diepvries/, 'diepvries'], [/maaltijd|salade|tapas/, 'maaltijd'], [/^(vlees|vis|kaas|vleeswaren|vlees & vis)$/, 'vers'],
     [/^(frisdrank|koffie)/, 'drinken'], [/^(koek, snoep|borrel|snacks)/, 'snoep'], [/^bakkerij/, 'brood'],
     [/groente|fruit|^f\+v/, 'groente'], [/soepen|pasta|voorraad|ontbijt/, 'voorraad'],
@@ -32,7 +44,10 @@ const Soorten = (() => {
   function van(aanbod) {
     const naam = aanbod.naam.toLowerCase();
     const groep = (aanbod.groep || '').toLowerCase();
-    if (ALCOHOL.test(naam)) return 'alcohol';
+    // Een merk dat hierboven niet staat: bij een fles of een drankrubriek telt ook de omschrijving.
+    const fles = /0[.,]75 ?l|75 ?cl/.test((aanbod.actie || '').toLowerCase()) || groep.startsWith('dranken');
+    const omschrijving = fles ? (aanbod.uitleg || []).join(' ').toLowerCase() : '';
+    if (ALCOHOL.test(naam) || ALCOHOL.test(omschrijving) || DRANKGROEP.test(groep)) return ZONDER.test(naam) ? 'drinken' : 'alcohol';
     return GROEP.find(([patroon]) => patroon.test(groep))?.[1]
       || NAAM.find(([, patroon]) => patroon.test(naam))?.[0]
       || BIJ_AFDELING[Afdelingen.van({ naam: aanbod.naam })];
